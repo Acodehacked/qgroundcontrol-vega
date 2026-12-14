@@ -33,8 +33,8 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("Arming, failsafes and RTL are not implemented")
-        message: qsTr("MAV_CMD_COMPONENT_ARM_DISARM is denied and NAV_RETURN_TO_LAUNCH is rejected. No actuator path, pre-arm state machine, failsafe action, geofence or safety parameters exist in the current firmware.")
+        title: qsTr("Arming and return-to-home are implemented")
+        message: qsTr("Arming requires valid IMU and attitude estimates, a valid barometer, healthy system state, completed calibration, and MOTOR_ENABLE=1. RTL requires a GNSS fix and home position. RC-loss, battery-loss, link-loss, and geofence actions are not implemented.")
     }
 
     GridLayout {
@@ -194,7 +194,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSafety
             Layout.alignment: Qt.AlignTop
             title: qsTr("Return to Launch")
-            subtitle: qsTr("NAV_RETURN_TO_LAUNCH rejected by firmware")
+            subtitle: qsTr("RTL is available with GNSS and a valid home position")
 
             RowLayout {
                 Layout.fillWidth: true
@@ -242,7 +242,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSafety
             Layout.alignment: Qt.AlignTop
             title: qsTr("Arming Checks")
-            subtitle: qsTr("Arming state machine unsupported in current firmware")
+            subtitle: qsTr("Arming is gated by firmware pre-arm checks")
 
             QGCCheckBox {
                 Layout.fillWidth: true

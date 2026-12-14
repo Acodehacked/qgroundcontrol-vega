@@ -20,14 +20,14 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("Motor Output & Actuator Control Unsupported")
-        message: qsTr("Current VEGA ARIES firmware does not wire PWM motor outputs or a flight mixer path in the application loop. SERVO_OUTPUT_RAW reports safe zeros and motor testing is intentionally disabled.")
+        title: qsTr("PWM output is available behind a safety gate")
+        message: qsTr("MOTOR_ENABLE defaults to 0. Arming and motor tests are rejected until the output path is enabled and pre-arm checks pass. Do not enable motor output until the ESC wiring, motor order, frame, and disarm behaviour have been bench-verified.")
     }
 
     VEGACard {
         Layout.fillWidth: true
         title: qsTr("Actuator Subsystem Status")
-        subtitle: qsTr("Firmware ESC / PWM mixer inspection")
+        subtitle: qsTr("Firmware PWM and mixer state")
 
         VEGAKeyValueRow {
             label: qsTr("PWM / ESC Output Path")
@@ -38,10 +38,10 @@ VEGAPageShell {
         }
 
         VEGAKeyValueRow {
-            label: qsTr("Motor Test Controls")
-            detail: qsTr("Disabled until verified arming, failsafe, and mixer-to-PWM paths exist in firmware")
+            label: qsTr("Motor Test Command")
+            detail: qsTr("MAV_CMD_DO_MOTOR_TEST is accepted only while disarmed and MOTOR_ENABLE is set; no motor test is started from this status page")
             showStatus: true
-            statusState: VEGACapabilityModel.Unsupported
+            statusState: root._hasCaps ? root.capabilities.motorOutputState : VEGACapabilityModel.Unknown
             showDivider: false
         }
     }

@@ -1164,8 +1164,12 @@ void MockLink::_sendSysStatus()
 
         constexpr uint32_t kImuMask = MAV_SYS_STATUS_SENSOR_3D_GYRO | MAV_SYS_STATUS_SENSOR_3D_ACCEL;
         constexpr uint32_t kBaroMask = MAV_SYS_STATUS_SENSOR_ABSOLUTE_PRESSURE;
+        constexpr uint32_t kMotorMask = MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS;
 
-        uint32_t present = kImuMask | kBaroMask;
+        const bool motorEnabled =
+            _mapParamName2Value.value(MAV_COMP_ID_AUTOPILOT1).value(QStringLiteral("MOTOR_ENABLE")).toInt() != 0;
+
+        uint32_t present = kImuMask | kBaroMask | kMotorMask | MAV_SYS_STATUS_PREARM_CHECK;
         uint32_t enabled = kImuMask | kBaroMask;
         uint32_t health = 0;
 
@@ -1179,6 +1183,15 @@ void MockLink::_sendSysStatus()
             present |= MAV_SYS_STATUS_SENSOR_GPS;
             enabled |= MAV_SYS_STATUS_SENSOR_GPS;
             health |= MAV_SYS_STATUS_SENSOR_GPS;
+        }
+        if (motorEnabled) {
+            enabled |= kMotorMask;
+            health |= kMotorMask;
+        }
+        enabled |= MAV_SYS_STATUS_PREARM_CHECK;
+        if (state.imuHealthy && state.baroHealthy && motorEnabled &&
+            (state.sysHlthCode < 2) && (state.mavState != MAV_STATE_CRITICAL)) {
+            health |= MAV_SYS_STATUS_PREARM_CHECK;
         }
 
         const uint16_t loadPermille = static_cast<uint16_t>(std::clamp(std::lround(state.cpuPct * 10.0f), 0L, 1000L));
@@ -1534,15 +1547,18 @@ void MockLink::_handleIncomingMavlinkMsg(const mavlink_message_t &msg)
 
     if (_vegaAries) {
         switch (msg.msgid) {
-            case MAVLINK_MSG_ID_MISSION_COUNT:
-            case MAVLINK_MSG_ID_MISSION_ITEM:
-            case MAVLINK_MSG_ID_MISSION_ITEM_INT:
-            case MAVLINK_MSG_ID_MISSION_CLEAR_ALL:
-            case MAVLINK_MSG_ID_MISSION_SET_CURRENT:
-            case MAVLINK_MSG_ID_MISSION_REQUEST:
-            case MAVLINK_MSG_ID_MISSION_REQUEST_INT:
-                // Firmware incoming_crc_extra() drops all upload/clear/current mission frames.
-                return;
+            case MAVLINK_MSG_ID_MISSION_COUNT: {
+                mavlink_mission_count_t request{};
+                mavlink_msg_mission_count_decode(&msg, &request);
+                QMutexLocker locker(&_vegaStateMutex);
+                _vegaState.missionCount = request.count;
+                break;
+            }
+            case MAVLINK_MSG_ID_MISSION_CLEAR_ALL: {
+                QMutexLocker locker(&_vegaStateMutex);
+                _vegaState.missionCount = 0;
+                break;
+            }
             case MAVLINK_MSG_ID_MISSION_REQUEST_LIST: {
                 QMutexLocker locker(&_vegaStateMutex);
                 if (_vegaState.dropNextMissionRequestList) {
@@ -2665,10 +2681,147 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
         }
 
         uint8_t commandResult = MAV_RESULT_UNSUPPORTED;
+        const bool motorEnabled =
+            _mapParamName2Value.value(MAV_COMP_ID_AUTOPILOT1).value(QStringLiteral("MOTOR_ENABLE")).toInt() != 0;
         switch (request.command) {
-            case MAV_CMD_COMPONENT_ARM_DISARM:
-                commandResult = MAV_RESULT_DENIED;
+            case MAV_CMD_COMPONENT_ARM_DISARM: {
+                if (!std::isfinite(request.param1) || request.param1 < 0.0f || request.param1 > 1.0f) {
+                    commandResult = MAV_RESULT_DENIED;
+                    break;
+                }
+                if (request.param1 < 0.5f) {
+                    _mavBaseMode &= ~MAV_MODE_FLAG_SAFETY_ARMED;
+                    QMutexLocker locker(&_vegaStateMutex);
+                    _vegaState.mavState = MAV_STATE_STANDBY;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                    break;
+                }
+                VegaTelemetryState state;
+                {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    state = _vegaState;
+                }
+                if (!motorEnabled || !state.imuHealthy || !state.baroHealthy ||
+                    state.sysHlthCode >= 2 || state.mavState == MAV_STATE_CRITICAL) {
+                    commandResult = MAV_RESULT_DENIED;
+                    break;
+                }
+                _mavBaseMode |= MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | MAV_MODE_FLAG_SAFETY_ARMED;
+                _mavCustomMode = 0U; // Arming always begins in Stabilize.
+                {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    _vegaState.mavState = MAV_STATE_ACTIVE;
+                }
+                commandResult = MAV_RESULT_ACCEPTED;
                 break;
+            }
+            case MAV_CMD_DO_SET_MODE: {
+                if (!std::isfinite(request.param1) || !std::isfinite(request.param2) ||
+                    request.param1 < 0.0f || request.param1 > 255.0f ||
+                    request.param2 < 0.0f || request.param2 >= 9.0f ||
+                    std::floor(request.param1) != request.param1 ||
+                    std::floor(request.param2) != request.param2 ||
+                    (static_cast<uint8_t>(request.param1) & MAV_MODE_FLAG_CUSTOM_MODE_ENABLED) == 0U) {
+                    commandResult = MAV_RESULT_UNSUPPORTED;
+                    break;
+                }
+                _mavBaseMode = (_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) |
+                               MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
+                _mavCustomMode = static_cast<uint32_t>(request.param2);
+                commandResult = MAV_RESULT_ACCEPTED;
+                break;
+            }
+            case MAV_CMD_DO_SET_HOME: {
+                VegaTelemetryState state;
+                {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    state = _vegaState;
+                }
+                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) || !std::isfinite(request.param1)) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else if (request.param1 >= 0.5f) {
+                    if (!state.gnssFixValid) {
+                        commandResult = MAV_RESULT_TEMPORARILY_REJECTED;
+                    } else {
+                        QMutexLocker locker(&_vegaStateMutex);
+                        _vegaState.homeValid = true;
+                        commandResult = MAV_RESULT_ACCEPTED;
+                    }
+                } else if (request.param1 == 0.0f && std::isfinite(request.param5) &&
+                           std::isfinite(request.param6) && std::isfinite(request.param7) &&
+                           request.param5 >= -90.0f && request.param5 <= 90.0f &&
+                           request.param6 >= -180.0f && request.param6 <= 180.0f &&
+                           request.param7 >= -1000.0f && request.param7 <= 100000.0f) {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    _vegaState.homeValid = true;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                } else {
+                    commandResult = MAV_RESULT_DENIED;
+                }
+                break;
+            }
+            case MAV_CMD_PREFLIGHT_CALIBRATION:
+                if (_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else if ((request.param1 >= 0.5f) || (request.param3 >= 0.5f) || (request.param5 >= 0.5f)) {
+                    commandResult = MAV_RESULT_ACCEPTED;
+                } else {
+                    commandResult = MAV_RESULT_UNSUPPORTED;
+                }
+                break;
+            case MAV_CMD_DO_MOTOR_TEST:
+                commandResult = ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) || !motorEnabled)
+                                    ? MAV_RESULT_DENIED
+                                    : MAV_RESULT_ACCEPTED;
+                break;
+            case MAV_CMD_NAV_TAKEOFF:
+                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else {
+                    _mavCustomMode = 5U;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                }
+                break;
+            case MAV_CMD_NAV_LAND:
+                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else {
+                    _mavCustomMode = 4U;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                }
+                break;
+            case MAV_CMD_NAV_RETURN_TO_LAUNCH: {
+                VegaTelemetryState state;
+                {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    state = _vegaState;
+                }
+                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else if (!state.homeValid && !state.gnssFixValid) {
+                    commandResult = MAV_RESULT_TEMPORARILY_REJECTED;
+                } else {
+                    _mavCustomMode = 3U;
+                    QMutexLocker locker(&_vegaStateMutex);
+                    _vegaState.homeValid = true;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                }
+                break;
+            }
+            case MAV_CMD_MISSION_START: {
+                VegaTelemetryState state;
+                {
+                    QMutexLocker locker(&_vegaStateMutex);
+                    state = _vegaState;
+                }
+                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U || state.missionCount == 0U) {
+                    commandResult = MAV_RESULT_DENIED;
+                } else {
+                    _mavCustomMode = 8U;
+                    commandResult = MAV_RESULT_ACCEPTED;
+                }
+                break;
+            }
             case MAV_CMD_REQUEST_MESSAGE: {
                 const uint32_t requestedMessageId = static_cast<uint32_t>(request.param1);
                 {
@@ -3123,8 +3276,9 @@ void MockLink::_respondWithAutopilotVersion()
         flightVersion.parts.type = 0;
         static constexpr uint8_t kVegaCustomVersion[8] = {'A', 'R', 'I', 'E', 'S', '0', '2', '0'};
         std::copy(std::begin(kVegaCustomVersion), std::end(kVegaCustomVersion), std::begin(customVersion));
-        capabilities = MAV_PROTOCOL_CAPABILITY_MAVLINK2 | MAV_PROTOCOL_CAPABILITY_PARAM_FLOAT |
-                       MAV_PROTOCOL_CAPABILITY_COMMAND_INT;
+        capabilities = MAV_PROTOCOL_CAPABILITY_MAVLINK2 | MAV_PROTOCOL_CAPABILITY_MISSION_FLOAT |
+                       MAV_PROTOCOL_CAPABILITY_MISSION_INT | MAV_PROTOCOL_CAPABILITY_COMMAND_INT |
+                       MAV_PROTOCOL_CAPABILITY_PARAM_ENCODE_C_CAST;
     }
 
     mavlink_message_t msg{};

@@ -165,20 +165,20 @@ void VEGAVehicleConfigUITest::_testVegaParameterBrowserAndFiltering()
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaParams_root"), 3000));
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaParams_ramWarningBanner"), 3000));
 
-            // Confirm all 105 parameters exposed in filtered list initially
-            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 105, 3000);
+            // Confirm all 108 parameters exposed in filtered list initially
+            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 108, 3000);
             QQuickItem* const countLabel = findVisibleItem(_rootItem, QStringLiteral("vegaParams_countLabel"), 3000);
             QVERIFY(countLabel);
-            QVERIFY(countLabel->property("text").toString().contains(QStringLiteral("105 of 105")));
+            QVERIFY(countLabel->property("text").toString().contains(QStringLiteral("108 of 108")));
 
             // Search filtering via search bar
             QVERIFY(clickButton(QStringLiteral("vegaParams_searchField")));
             typeTextIntoWindow(_window, QStringLiteral("BARO_POLL_MS"));
             QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 1, 3000);
 
-            // Clear filters restores all 105
+            // Clear filters restores all 108
             QVERIFY(clickButton(QStringLiteral("vegaParams_clearFiltersButton")));
-            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 105, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 108, 3000);
 
             // Category + Editable filter verification
             ctrl->setCategoryFilter(QStringLiteral("Frame"));
@@ -187,7 +187,7 @@ void VEGAVehicleConfigUITest::_testVegaParameterBrowserAndFiltering()
             ctrl->setEditableFilter(QStringLiteral("Read-Only"));
             QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 41, 3000);
             QVERIFY(clickButton(QStringLiteral("vegaParams_clearFiltersButton")));
-            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 105, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 108, 3000);
 
             // Read-only parameter detail pane disables editing & apply
             QVERIFY(clickButtonScrolled(QStringLiteral("vegaParams_row_SYS_CLK_HZ"),
@@ -529,23 +529,22 @@ void VEGAVehicleConfigUITest::_testVegaPhase4FlightOpsAndPlanViewUI()
                                         QStringLiteral("vegaFlightOps_root")));
             QTRY_COMPARE_WITH_TIMEOUT(telemetry->commandHistoryCount(), 0, TestTimeout::mediumMs());
 
-            // 2. VEGA Flight Modes page read-only check
+            // 2. VEGA mode selection is exposed through the firmware plugin.
             QVERIFY(clickButtonScrolled(QStringLiteral("vegaConfig_nav_flightModes"),
                                         QStringLiteral("vegaConfig_navFlickable")));
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaFlightModes_root"), 3000));
-            QVERIFY(verifyEnabled(QStringLiteral("vegaFlightModes_btnUnsupportedSelect"), false,
-                                  QStringLiteral("VEGA unsupported mode select")));
+            QVERIFY(verifyEnabled(QStringLiteral("vegaFlightModes_modeSelect"), true,
+                                  QStringLiteral("VEGA flight mode selector")));
 
-            // 3. Plan View upload button disabled + unsupported hint for VEGA ARIES
+            // 3. Mission upload is supported; the toolbar also requires a non-empty plan.
+            QVERIFY(telemetry->missionUploadSupported());
             QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")));
             QQuickItem* const uploadBtn = findVisibleItem(_rootItem, QStringLiteral("planToolbar_uploadButton"), 3000);
             QVERIFY(uploadBtn);
-            QVERIFY(verifyEnabled(QStringLiteral("planToolbar_uploadButton"), false,
-                                  QStringLiteral("Plan Upload disabled for VEGA")));
             QQuickItem* const statusHint = findVisibleItem(_rootItem, QStringLiteral("planToolbar_statusHint"), 3000);
             QVERIFY(statusHint);
-            QVERIFY(
-                statusHint->property("text").toString().contains(QStringLiteral("unsupported"), Qt::CaseInsensitive));
+            QVERIFY(!statusHint->property("text").toString().contains(QStringLiteral("unsupported"),
+                                                                         Qt::CaseInsensitive));
         });
 }
 

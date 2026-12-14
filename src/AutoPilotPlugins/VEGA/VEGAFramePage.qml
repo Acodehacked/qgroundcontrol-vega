@@ -50,7 +50,7 @@ VEGAPageShell {
         objectName: "vegaFrame_ramBanner"
         Layout.fillWidth: true
         title: qsTr("RAM-only frame configuration")
-        message: qsTr("VEGA ARIES accepts Quad (1) with Plus (0) or X (1). Settings reset on reboot. Motor output and flash persistence are not implemented.")
+        message: qsTr("VEGA ARIES accepts Quad (1) with Plus (0) or X (1). Settings reset on reboot. PWM output is implemented but remains disabled by default with MOTOR_ENABLE=0.")
     }
 
     GridLayout {

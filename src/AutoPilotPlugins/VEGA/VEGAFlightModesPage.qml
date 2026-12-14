@@ -24,8 +24,8 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("Selectable flight modes are not supported")
-        message: qsTr("The firmware reports base_mode=0 (PreFlight) while disarmed and rejects MAV_CMD_DO_SET_MODE. The controls below are shown for reference only and cannot be changed.")
+        title: qsTr("Flight mode selection available")
+        message: qsTr("Select a firmware mode while connected. RC receiver input and physical mode-switch assignments are not implemented; motor output remains gated by MOTOR_ENABLE and pre-arm checks.")
     }
 
     GridLayout {
@@ -151,7 +151,7 @@ VEGAPageShell {
     VEGACard {
         Layout.fillWidth: true
         title: qsTr("Reported Mode")
-        subtitle: qsTr("HEARTBEAT base_mode and custom_mode status")
+        subtitle: qsTr("HEARTBEAT state and custom-mode selection")
 
         VEGAKeyValueRow {
             objectName: "vegaFlightModes_modeValue"
@@ -183,14 +183,23 @@ VEGAPageShell {
             Layout.fillWidth: true
             spacing: VEGATheme.controlGap
 
-            QGCButton {
-                objectName: "vegaFlightModes_btnUnsupportedSelect"
-                text: qsTr("Select Mode")
-                enabled: false
+            QGCComboBox {
+                objectName: "vegaFlightModes_modeSelect"
+                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 22
+                enabled: root.activeVehicle !== null && root.activeVehicle.flightModeSetAvailable &&
+                         root.activeVehicle.flightModes.length > 0
+                model: root.activeVehicle !== null ? root.activeVehicle.flightModes : []
+                currentIndex: root.activeVehicle !== null
+                              ? root.activeVehicle.flightModes.indexOf(root.activeVehicle.flightMode) : -1
+                onActivated: function(index) {
+                    if (root.activeVehicle !== null && index >= 0) {
+                        root.activeVehicle.flightMode = model[index]
+                    }
+                }
             }
 
             QGCLabel {
-                text: qsTr("MAV_CMD_DO_SET_MODE and SET_MODE are rejected by the firmware.")
+                text: qsTr("Mode changes use MAV_CMD_DO_SET_MODE. RC switch assignment remains unavailable.")
                 color: VEGATheme.muted
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap

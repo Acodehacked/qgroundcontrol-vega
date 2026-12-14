@@ -67,7 +67,7 @@ struct FirmwareParamTruth
 
 // Independent ground-truth mirror of VEGA ARIES firmware tables
 // (comms/sensor_compat.c, common/board.h, sensors/sensor_filter.h, comms/frame_config.h).
-constexpr std::array<FirmwareParamTruth, 105> kFirmwareParamTruth = {{
+constexpr std::array<FirmwareParamTruth, 108> kFirmwareParamTruth = {{
     {0, "GYRO_BIAS_X_MDPS", 0, -250000, 250000, false},
     {1, "GYRO_BIAS_Y_MDPS", 0, -250000, 250000, false},
     {2, "GYRO_BIAS_Z_MDPS", 0, -250000, 250000, false},
@@ -171,8 +171,11 @@ constexpr std::array<FirmwareParamTruth, 105> kFirmwareParamTruth = {{
     {100, "MAV_SYS_ID", 1, 1, 1, true},
     {101, "MAV_COMP_ID", 1, 1, 1, true},
     {102, "MAV_MAX_PAYLOAD", 64, 64, 64, true},
-    {103, "PWM_OPERATIONAL", 0, 0, 0, true},
+    {103, "PWM_OPERATIONAL", 1, 1, 1, true},
     {104, "RC_PROTO_CAP", 0, 0, 0, true},
+    {105, "MOTOR_ENABLE", 0, 0, 1, false},
+    {106, "MOTOR_PWM_HZ", 50, 50, 400, false},
+    {107, "MOTOR_MAP", 12816, 0, 30583, false},
 }};
 
 bool isReadOnlyInVegaUi(const FirmwareParamTruth& truth)
@@ -252,16 +255,16 @@ void VEGAPluginTest::_testVegaAriesIdentificationAndCapabilities()
     // VEGA plugins and component model attached
     auto* const fwPlugin = qobject_cast<VEGAFirmwarePlugin*>(_vehicle->firmwarePlugin());
     QVERIFY(fwPlugin != nullptr);
-    QVERIFY(fwPlugin->flightModes(_vehicle).isEmpty());
+    QCOMPARE(fwPlugin->flightModes(_vehicle).size(), 9);
     QCOMPARE(fwPlugin->flightMode(0, 0), QStringLiteral("PreFlight"));
-    QVERIFY(!fwPlugin->isCapable(_vehicle, FirmwarePlugin::SetFlightModeCapability));
-    QVERIFY(!fwPlugin->MAV_CMD_DO_SET_MODE_is_supported());
+    QVERIFY(fwPlugin->isCapable(_vehicle, FirmwarePlugin::SetFlightModeCapability));
+    QVERIFY(fwPlugin->MAV_CMD_DO_SET_MODE_is_supported());
 
     auto* const autoPilot = qobject_cast<VEGAAutoPilotPlugin*>(_vehicle->autopilotPlugin());
     QVERIFY(autoPilot != nullptr);
     QCOMPARE(autoPilot->vehicleComponents().size(), 8);
 
-    // Verify all 105 VEGA INT32 parameters and metadata enum decoding
+    // Verify all 108 VEGA INT32 parameters and metadata enum decoding
     ParameterManager* const paramMgr = _vehicle->parameterManager();
     QVERIFY(paramMgr->parametersReady());
     Fact* const frameClassFact =
@@ -287,7 +290,7 @@ void VEGAPluginTest::_testVegaAriesIdentificationAndCapabilities()
     QCOMPARE(caps->firmwareVersionString(), QStringLiteral("0.2.0"));
 
     QCOMPARE(caps->parametersState(), VEGACapabilityModel::CapabilityState::Available);
-    QCOMPARE(caps->parameterCount(), 105);
+    QCOMPARE(caps->parameterCount(), 108);
     QCOMPARE(caps->parametersVolatile(), true);
 
     QCOMPARE(caps->frameParamState(), VEGACapabilityModel::CapabilityState::Available);
@@ -302,10 +305,10 @@ void VEGAPluginTest::_testVegaAriesIdentificationAndCapabilities()
     QCOMPARE(caps->magState(), VEGACapabilityModel::CapabilityState::Unsupported);
     QCOMPARE(caps->batteryState(), VEGACapabilityModel::CapabilityState::NotDetected);
     QCOMPARE(caps->rcState(), VEGACapabilityModel::CapabilityState::Unsupported);
-    QCOMPARE(caps->flightModesState(), VEGACapabilityModel::CapabilityState::Unsupported);
-    QCOMPARE(caps->motorOutputState(), VEGACapabilityModel::CapabilityState::Unsupported);
-    QCOMPARE(caps->armingState(), VEGACapabilityModel::CapabilityState::Unsupported);
-    QCOMPARE(caps->missionState(), VEGACapabilityModel::CapabilityState::Unsupported);
+    QCOMPARE(caps->flightModesState(), VEGACapabilityModel::CapabilityState::Supported);
+    QCOMPARE(caps->motorOutputState(), VEGACapabilityModel::CapabilityState::Available);
+    QCOMPARE(caps->armingState(), VEGACapabilityModel::CapabilityState::Supported);
+    QCOMPARE(caps->missionState(), VEGACapabilityModel::CapabilityState::Supported);
     QCOMPARE(caps->tuningState(), VEGACapabilityModel::CapabilityState::Unsupported);
 
     // Verify dynamic reactivity when FRAME_TYPE changes from X (1) to Plus (0)
@@ -375,8 +378,8 @@ void VEGAPluginTest::_testParameterMetadataAndMockLinkConsistency()
     QVERIFY(autoPilot);
     VEGAParameterController* const ctrl = autoPilot->parameterController();
     QVERIFY(ctrl);
-    QCOMPARE(ctrl->expectedCount(), 105);
-    QCOMPARE(ctrl->loadedCount(), 105);
+    QCOMPARE(ctrl->expectedCount(), 108);
+    QCOMPARE(ctrl->loadedCount(), 108);
     QCOMPARE(ctrl->missingCount(), 0);
     QCOMPARE(ctrl->readState(), VEGAParameterController::ReadState::Loaded);
 
@@ -457,7 +460,7 @@ void VEGAPluginTest::_testWireEncodingAndDecoding()
         // Build incoming PARAM_VALUE as real firmware transmits it (IEEE754 float in payload, MAV_PARAM_TYPE_INT32)
         mavlink_message_t incomingMsg{};
         (void) mavlink_msg_param_value_pack_chan(1, MAV_COMP_ID_AUTOPILOT1, 0, &incomingMsg, "SYS_CLK_HZ",
-                                                 vec.expectedWireFloat, MAV_PARAM_TYPE_INT32, 105, 29);
+                                                 vec.expectedWireFloat, MAV_PARAM_TYPE_INT32, 108, 29);
         QVERIFY(VEGAFirmwarePlugin::convertIncomingParamValueMessage(&incomingMsg, MAV_COMP_ID_AUTOPILOT1));
 
         mavlink_param_value_t adaptedIn{};
@@ -496,7 +499,7 @@ void VEGAPluginTest::_testWireEncodingAndDecoding()
     // Incoming invalid float-encoded PARAM_VALUE returns false and ignores REAL32 messages
     mavlink_message_t badIncoming{};
     (void) mavlink_msg_param_value_pack_chan(1, MAV_COMP_ID_AUTOPILOT1, 0, &badIncoming, "BARO_POLL_MS", 1.5f,
-                                             MAV_PARAM_TYPE_INT32, 105, 44);
+                                             MAV_PARAM_TYPE_INT32, 108, 44);
     ignoreLogMessage("FirmwarePlugin.VEGAFirmwarePlugin", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Rejected non-exact VEGA float-encoded Int32")));
     QVERIFY(!VEGAFirmwarePlugin::convertIncomingParamValueMessage(&badIncoming, MAV_COMP_ID_AUTOPILOT1));
@@ -523,7 +526,7 @@ void VEGAPluginTest::_testParameterReadLifecycleAndFaults()
     QCOMPARE(ctrl->readState(), VEGAParameterController::ReadState::Loading);
 
     QTRY_COMPARE_WITH_TIMEOUT(ctrl->readState(), VEGAParameterController::ReadState::Loaded, TestTimeout::mediumMs());
-    QCOMPARE(ctrl->loadedCount(), 105);
+    QCOMPARE(ctrl->loadedCount(), 108);
     QCOMPARE(ctrl->missingCount(), 0);
     QCOMPARE(ctrl->entryForName(QStringLiteral("SYS_CLK_HZ"))->confirmedValue(), 100000000);
     QCOMPARE(ctrl->entryForName(QStringLiteral("FRAME_TYPE"))->confirmedValue(), 1);
@@ -543,7 +546,7 @@ void VEGAPluginTest::_testParameterReadLifecycleAndFaults()
     VEGAParameterController* const partialCtrl = partialPlugin->parameterController();
     QTRY_COMPARE_WITH_TIMEOUT(partialCtrl->readState(), VEGAParameterController::ReadState::PartialMissing,
                               TestTimeout::mediumMs());
-    QCOMPARE(partialCtrl->loadedCount(), 104);
+    QCOMPARE(partialCtrl->loadedCount(), 107);
     QCOMPARE(partialCtrl->missingCount(), 1);
     QVERIFY(partialCtrl->missingParameterNames().contains(QStringLiteral("BARO_POLL_MS")));
     QVERIFY(!partialCtrl->entryForName(QStringLiteral("BARO_POLL_MS"))->presentOnVehicle());
@@ -944,19 +947,27 @@ void VEGAPluginTest::_testVegaUnsupportedCommandsAndFaultStates()
     QSignalSpy cmdResultSpy(_vehicle, &Vehicle::mavCommandResult);
     QVERIFY(cmdResultSpy.isValid());
 
-    auto verifyCommandResult = [&](MAV_CMD cmd, MAV_RESULT expectedResult) {
+    auto verifyCommandResult = [&](MAV_CMD cmd, MAV_RESULT expectedResult, float param1 = 0.0f,
+                                   float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f) {
         cmdResultSpy.clear();
-        _vehicle->sendMavCommand(_vehicle->defaultComponentId(), cmd, false);
+        _vehicle->sendMavCommand(_vehicle->defaultComponentId(), cmd, false, param1, param2, param3, param4);
         QTRY_VERIFY_WITH_TIMEOUT(cmdResultSpy.count() >= 1, TestTimeout::mediumMs());
         const QList<QVariant> args = cmdResultSpy.last();
         QCOMPARE(args.at(2).toInt(), static_cast<int>(cmd));
         QCOMPARE(args.at(3).toInt(), static_cast<int>(expectedResult));
     };
 
-    verifyCommandResult(MAV_CMD_COMPONENT_ARM_DISARM, MAV_RESULT_DENIED);
+    verifyCommandResult(MAV_CMD_COMPONENT_ARM_DISARM, MAV_RESULT_DENIED, 1.0f);
     verifyCommandResult(MAV_CMD_PREFLIGHT_CALIBRATION, MAV_RESULT_UNSUPPORTED);
-    verifyCommandResult(MAV_CMD_DO_MOTOR_TEST, MAV_RESULT_UNSUPPORTED);
-    verifyCommandResult(MAV_CMD_DO_SET_MODE, MAV_RESULT_UNSUPPORTED);
+    verifyCommandResult(MAV_CMD_DO_MOTOR_TEST, MAV_RESULT_DENIED, 1.0f, 0.0f, 10.0f, 1.0f);
+    verifyCommandResult(MAV_CMD_DO_SET_MODE, MAV_RESULT_ACCEPTED, 1.0f, 2.0f);
+
+    // The RAM safety gate must be explicitly enabled before arming or motor tests can succeed.
+    _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("MOTOR_ENABLE"), 1);
+    _mockLink->emitVegaTelemetryBurst();
+    verifyCommandResult(MAV_CMD_COMPONENT_ARM_DISARM, MAV_RESULT_ACCEPTED, 1.0f);
+    verifyCommandResult(MAV_CMD_COMPONENT_ARM_DISARM, MAV_RESULT_ACCEPTED, 0.0f);
+    verifyCommandResult(MAV_CMD_DO_MOTOR_TEST, MAV_RESULT_ACCEPTED, 1.0f, 0.0f, 10.0f, 1.0f);
 
     // Inject sensor faults, critical sys_health, and invalid battery voltage
     _mockLink->setVegaSensorHealth(false, false, false, false);
@@ -974,8 +985,8 @@ void VEGAPluginTest::_testVegaUnsupportedCommandsAndFaultStates()
     QCOMPARE(telemetry->systemStatus(), static_cast<int>(MAV_STATE_CRITICAL));
     QCOMPARE(telemetry->sysHealthCode(), 2);
     QVERIFY(!telemetry->batteryVoltageValid());
-    QCOMPARE(caps->armingState(), VEGACapabilityModel::CapabilityState::Unsupported);
-    QCOMPARE(caps->motorOutputState(), VEGACapabilityModel::CapabilityState::Unsupported);
+    QCOMPARE(caps->armingState(), VEGACapabilityModel::CapabilityState::Supported);
+    QCOMPARE(caps->motorOutputState(), VEGACapabilityModel::CapabilityState::Available);
     QCOMPARE(caps->magState(), VEGACapabilityModel::CapabilityState::Unsupported);
 }
 
@@ -992,25 +1003,29 @@ void VEGAPluginTest::_testVegaFlightModesReadinessAndCapabilities()
     VEGATelemetryModel* const telemetry = autoPilot->telemetry();
     QVERIFY(telemetry != nullptr);
 
-    // Selectable flight modes do not exist in firmware
-    QVERIFY(vegaPlugin->flightModes(_vehicle).isEmpty());
+    // The nine mode IDs match vehicle_control.h and the HEARTBEAT custom_mode values.
+    QCOMPARE(vegaPlugin->flightModes(_vehicle),
+             QStringList({QStringLiteral("Stabilize"), QStringLiteral("Alt Hold"), QStringLiteral("Loiter"),
+                          QStringLiteral("RTL"), QStringLiteral("Land"), QStringLiteral("Takeoff"),
+                          QStringLiteral("Manual"), QStringLiteral("Guided"), QStringLiteral("Auto")}));
     QCOMPARE(vegaPlugin->flightMode(0, 0), QStringLiteral("PreFlight"));
-    QCOMPARE(vegaPlugin->flightMode(MAV_MODE_FLAG_SAFETY_ARMED, 0), QStringLiteral("Armed"));
+    QCOMPARE(vegaPlugin->flightMode(MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | MAV_MODE_FLAG_SAFETY_ARMED, 2),
+             QStringLiteral("Loiter"));
     uint8_t baseMode = 0;
     uint32_t customMode = 0;
-    ignoreLogMessage("FirmwarePlugin.FirmwarePlugin", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("setFlightMode called on base class")));
-    QVERIFY(!vegaPlugin->setFlightMode(QStringLiteral("Stabilized"), &baseMode, &customMode));
-    QVERIFY(!vegaPlugin->MAV_CMD_DO_SET_MODE_is_supported());
-    QVERIFY(!_vehicle->flightModeSetAvailable());
+    QVERIFY(vegaPlugin->setFlightMode(QStringLiteral("Loiter"), &baseMode, &customMode));
+    QCOMPARE(baseMode, static_cast<uint8_t>(MAV_MODE_FLAG_CUSTOM_MODE_ENABLED));
+    QCOMPARE(customMode, 2U);
+    QVERIFY(vegaPlugin->MAV_CMD_DO_SET_MODE_is_supported());
+    QVERIFY(_vehicle->flightModeSetAvailable());
 
     // Capability and readiness gating for VEGA
-    QVERIFY(!vegaPlugin->supportsArming(_vehicle));
-    QVERIFY(!vegaPlugin->supportsSetHome(_vehicle));
-    QVERIFY(!vegaPlugin->supportsMissionUpload(_vehicle));
-    QVERIFY(!_vehicle->supports()->arming());
-    QVERIFY(!_vehicle->supports()->setHome());
-    QVERIFY(!_vehicle->supports()->missionUpload());
+    QVERIFY(vegaPlugin->supportsArming(_vehicle));
+    QVERIFY(vegaPlugin->supportsSetHome(_vehicle));
+    QVERIFY(vegaPlugin->supportsMissionUpload(_vehicle));
+    QVERIFY(_vehicle->supports()->arming());
+    QVERIFY(_vehicle->supports()->setHome());
+    QVERIFY(_vehicle->supports()->missionUpload());
     QVERIFY(_vehicle->readiness() != nullptr);
     QVERIFY(!_vehicle->readiness()->canArm());
     QVERIFY(!_vehicle->readiness()->canTakeoff());
@@ -1020,7 +1035,7 @@ void VEGAPluginTest::_testVegaFlightModesReadinessAndCapabilities()
     QCOMPARE(telemetry->flightModeLabel(), QStringLiteral("PreFlight"));
     QVERIFY(!telemetry->airspeedValid());
     QCOMPARE(telemetry->airspeedMs(), 0.0);
-    QVERIFY(!telemetry->missionUploadSupported());
+    QVERIFY(telemetry->missionUploadSupported());
     QVERIFY(!telemetry->tlogStatusLabel().isEmpty());
 }
 
@@ -1092,7 +1107,7 @@ void VEGAPluginTest::_testVegaReliabilityAndMissionProtocol()
     telemetry->probeCommand(MAV_CMD_DO_SET_MODE, 1.0f);
     QTRY_VERIFY_WITH_TIMEOUT(telemetry->commandHistoryCount() >= 3, TestTimeout::mediumMs());
     QCOMPARE(telemetry->commandHistory().first().toMap().value(QStringLiteral("resultLabel")).toString(),
-             QStringLiteral("MAV_RESULT_UNSUPPORTED"));
+             QStringLiteral("MAV_RESULT_ACCEPTED"));
 
     // 2. Dropped ACK once for retryable MAV_CMD_REQUEST_MESSAGE recovers automatically on retry
     _mockLink->setVegaDropNextCommandAck(MAV_CMD_REQUEST_MESSAGE, true);
@@ -1115,7 +1130,7 @@ void VEGAPluginTest::_testVegaReliabilityAndMissionProtocol()
     _mockLink->emitVegaDuplicateCommandAck(MAV_CMD_REQUEST_AUTOPILOT_CAPABILITIES, MAV_RESULT_ACCEPTED);
     QCoreApplication::processEvents();
 
-    // 5. Mission protocol: download-only works, interrupted download recovers or errors cleanly, upload blocked
+    // 5. Mission protocol: download and upload handshakes work, interrupted download recovers cleanly
     telemetry->refreshMissionFromVehicle();
     QTRY_COMPARE_WITH_TIMEOUT(telemetry->missionItemCount(), 0, TestTimeout::mediumMs());
     QTRY_VERIFY_WITH_TIMEOUT(telemetry->missionSyncStatus().contains(QStringLiteral("Synced")),
@@ -1131,16 +1146,16 @@ void VEGAPluginTest::_testVegaReliabilityAndMissionProtocol()
     _mockLink->emitVegaUnexpectedMissionAck(MAV_MISSION_ERROR);
     QCoreApplication::processEvents();
 
-    // PlanMasterController refuses mission upload cleanly without starting hung transfer
+    // Mission upload completes through MockLink's MISSION_COUNT/ITEM handshake.
     PlanMasterController planCtrl;
     planCtrl.setFlyView(false);
     planCtrl.start();
-    QVERIFY(!planCtrl.missionUploadSupported());
-    expectAppMessage(QRegularExpression(QStringLiteral("Mission upload is not supported")));
+    QVERIFY(planCtrl.missionUploadSupported());
+    _mockLink->clearReceivedMavlinkMessageCounts();
     planCtrl.sendToVehicle();
-    QCoreApplication::processEvents();
-    verifyExpectedLogMessage();
-    QVERIFY(!_vehicle->missionManager()->inProgress());
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_COUNT) >= 1,
+                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!_vehicle->missionManager()->inProgress(), TestTimeout::mediumMs());
 
     // 6. Connection loss during pending command tears down cleanly
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_HIGHRES_IMU, true);

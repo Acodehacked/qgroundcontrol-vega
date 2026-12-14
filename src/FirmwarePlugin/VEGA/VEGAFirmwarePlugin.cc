@@ -62,50 +62,83 @@ AutoPilotPlugin* VEGAFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 bool VEGAFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
 {
     Q_UNUSED(vehicle);
-    Q_UNUSED(capabilities);
-    return false;
+    constexpr FirmwareCapabilities available = SetFlightModeCapability;
+    return (capabilities & available) == capabilities;
 }
 
 QStringList VEGAFirmwarePlugin::flightModes(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
-    return {};
+    return {tr("Stabilize"), tr("Alt Hold"), tr("Loiter"), tr("RTL"), tr("Land"),
+            tr("Takeoff"), tr("Manual"), tr("Guided"), tr("Auto")};
 }
 
 QString VEGAFirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) const
 {
+    if (base_mode & MAV_MODE_FLAG_CUSTOM_MODE_ENABLED) {
+        const QStringList modes = flightModes(nullptr);
+        if (custom_mode < static_cast<uint32_t>(modes.size())) {
+            return modes.at(static_cast<qsizetype>(custom_mode));
+        }
+        return tr("Unknown %1").arg(custom_mode);
+    }
+
     if (base_mode & MAV_MODE_FLAG_SAFETY_ARMED) {
         return tr("Armed");
     }
-
-    if ((base_mode == 0U) && (custom_mode == 0U)) {
-        return tr("PreFlight");
-    }
-
-    const QString baseName = FirmwarePlugin::flightMode(base_mode, custom_mode);
-    if (!baseName.isEmpty()) {
-        return baseName;
-    }
-
     return tr("PreFlight");
+}
+
+bool VEGAFirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_mode,
+                                       uint32_t* custom_mode) const
+{
+    if (!base_mode || !custom_mode) {
+        return false;
+    }
+
+    *base_mode = 0;
+    *custom_mode = 0;
+    const QStringList modes = flightModes(nullptr);
+    for (qsizetype i = 0; i < modes.size(); ++i) {
+        if (flightMode.compare(modes.at(i), Qt::CaseInsensitive) == 0) {
+            *base_mode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
+            *custom_mode = static_cast<uint32_t>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+QList<MAV_CMD> VEGAFirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleClass_t vehicleClass) const
+{
+    Q_UNUSED(vehicleClass);
+    return {MAV_CMD_NAV_WAYPOINT, MAV_CMD_NAV_LOITER_UNLIM, MAV_CMD_NAV_LOITER_TIME,
+            MAV_CMD_NAV_RETURN_TO_LAUNCH, MAV_CMD_NAV_LAND, MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_DELAY};
 }
 
 bool VEGAFirmwarePlugin::supportsArming(const Vehicle* vehicle) const
 {
-    Q_UNUSED(vehicle);
-    return false;
+    return isVegaAriesVehicle(vehicle);
 }
 
 bool VEGAFirmwarePlugin::supportsSetHome(const Vehicle* vehicle) const
 {
-    Q_UNUSED(vehicle);
-    return false;
+    return isVegaAriesVehicle(vehicle);
 }
 
 bool VEGAFirmwarePlugin::supportsMissionUpload(const Vehicle* vehicle) const
 {
-    Q_UNUSED(vehicle);
-    return false;
+    return isVegaAriesVehicle(vehicle);
+}
+
+QString VEGAFirmwarePlugin::missionFlightMode() const
+{
+    return tr("Auto");
+}
+
+QString VEGAFirmwarePlugin::rtlFlightMode() const
+{
+    return tr("RTL");
 }
 
 QString VEGAFirmwarePlugin::_internalParameterMetaDataFile(const Vehicle* vehicle) const
