@@ -30,6 +30,9 @@ Rectangle {
     property bool   _vehicleArmed:                  _activeVehicle ? _activeVehicle.armed : false
     property string _messagePanelText:              qsTr("missing message panel text")
     property bool   _fullParameterVehicleAvailable: _activeVehicle && QGroundControl.multiVehicleManager.parameterReadyVehicleAvailable && !_activeVehicle.parameterManager.missingParameters
+    // VEGA pages expose their own loading/disconnected states and do not need
+    // the generic ParameterManager download to finish before they can be shown.
+    readonly property bool _setupComponentsAvailable: !!_activeVehicle && (_isVegaVehicle || _fullParameterVehicleAvailable)
     property var    _corePlugin:                    QGroundControl.corePlugin
 
     // Tree view state
@@ -73,7 +76,7 @@ Rectangle {
 
     /// Get the section ID for a sidebar entry.
     function _sectionId(compIndex, sectionIndex) {
-        if (sectionIndex < 0 || !_fullParameterVehicleAvailable) return ""
+        if (sectionIndex < 0 || !_setupComponentsAvailable) return ""
         var components = _activeVehicle.autopilotPlugin.vehicleComponents
         if (compIndex < 0 || compIndex >= components.length) return ""
         var secs = components[compIndex].sectionIds
@@ -153,7 +156,7 @@ Rectangle {
     }
 
     function _anyComponentVisible() {
-        if (!_fullParameterVehicleAvailable) {
+        if (!_setupComponentsAvailable) {
             return false
         }
         return _activeVehicle.autopilotPlugin.vehicleComponents.some(_componentVisible)
@@ -193,7 +196,7 @@ Rectangle {
 
     function _navigateToComponent(compIndex, sectionIndex) {
         if (!mainWindow.allowViewSwitch()) return
-        if (!_fullParameterVehicleAvailable) return
+        if (!_setupComponentsAvailable) return
 
         var components = _activeVehicle.autopilotPlugin.vehicleComponents
         if (compIndex < 0 || compIndex >= components.length) return
@@ -237,7 +240,7 @@ Rectangle {
 
     function showVehicleComponentPanel(vehicleComponent) {
         if (!mainWindow.allowViewSwitch()) return
-        if (!_fullParameterVehicleAvailable) return
+        if (!_setupComponentsAvailable) return
 
         var components = _activeVehicle.autopilotPlugin.vehicleComponents
         for (var i = 0; i < components.length; i++) {
@@ -441,7 +444,7 @@ Rectangle {
                 // Vehicle component tree
                 Repeater {
                     id:     componentRepeater
-                    model:  _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : 0
+                    model:  _setupComponentsAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : 0
 
                     ColumnLayout {
                         id:             compColumn
