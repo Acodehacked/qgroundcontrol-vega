@@ -524,6 +524,8 @@ void Vehicle::_refreshFirmwarePlugin()
         return;
     }
 
+    const bool hasMode = _firmwarePlugin && (_base_mode != 0 || _custom_mode != 0);
+    const QString previousMode = hasMode ? flightMode() : QString();
     if (_firmwarePlugin) {
         disconnect(_firmwarePlugin, &FirmwarePlugin::toolIndicatorsChanged, this, &Vehicle::toolIndicatorsChanged);
     }
@@ -546,6 +548,11 @@ void Vehicle::_refreshFirmwarePlugin()
 
     emit autopilotPluginChanged();
     emit firmwareTypeChanged();
+    // AUTOPILOT_VERSION can change the mode label without another change in the heartbeat.
+    const QString currentMode = hasMode ? flightMode() : QString();
+    if (previousMode != currentMode) {
+        emit flightModeChanged(currentMode);
+    }
     emit toolIndicatorsChanged();
 
     if (oldAutopilotPlugin) {

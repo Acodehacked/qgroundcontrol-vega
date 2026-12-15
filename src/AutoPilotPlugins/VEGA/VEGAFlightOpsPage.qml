@@ -358,9 +358,7 @@ VEGAPageShell {
         VEGAKeyValueRow {
             objectName: "vegaFlightOps_missionStatusRow"
             label: qsTr("Vehicle Mission Protocol")
-            value: root._hasTelemetry
-                       ? qsTr("%1 (Items: %2)").arg(root.telemetry.missionSyncStatus).arg(root.telemetry.missionItemCount)
-                       : qsTr("Unavailable")
+            value: root._hasTelemetry ? root.telemetry.missionSyncStatus : qsTr("Unavailable")
             detail: root._hasTelemetry && root.telemetry.missionLastError !== ""
                         ? root.telemetry.missionLastError
                         : qsTr("RAM holds 50 items. Use automatic continuation and set home before sending absolute altitudes.")

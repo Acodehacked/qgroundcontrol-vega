@@ -144,7 +144,10 @@ void LinkManager::disconnectLink(LinkInterface *link)
 bool LinkManager::_serialPortInUseMsg(const LinkConfiguration& config)
 {
     const auto* serialConfig = qobject_cast<const SerialConfiguration*>(&config);
-    const QString port = serialConfig ? serialConfig->portName().trimmed() : QString();
+    if (!serialConfig) {
+        return false;
+    }
+    const QString port = serialConfig->portName().trimmed();
     if (port.isEmpty() || SerialPortManager::instance()->canReservePort(port)) {
         return false;
     }
@@ -159,6 +162,19 @@ bool LinkManager::_serialPortInUseMsg(const LinkConfiguration& config)
             continue;
         }
         if (SerialPortManager::instance()->isSamePort(linkSerialConfig->portName(), port)) {
+            // Discovery can win the race before the user saves a direct UART link.
+            // Dynamic links are hidden in the link editor. Do not close a live link here.
+            if (linkSerialConfig->isDynamic() && linkSerialConfig->sikRadio() &&
+                linkSerialConfig->baud() != serialConfig->baud()) {
+                QGC::showAppMessage(
+                    tr("SiK auto-connect opened %1 at %2 baud. '%3' uses %4 baud. "
+                       "Save the link and restart QGroundControl when it is safe to disconnect.")
+                        .arg(port)
+                        .arg(linkSerialConfig->baud())
+                        .arg(config.name())
+                        .arg(serialConfig->baud()));
+                return true;
+            }
             // Said in so many words: a link that was connected automatically is named after what QGC takes the
             // device for, which the user may not know it by.
             QGC::showAppMessage(
@@ -695,9 +711,10 @@ void LinkManager::_updateAutoConnectLinks()
 
 #ifndef QGC_NO_SERIAL_LINK
     if (_serialAutoConnect) {
-        _serialAutoConnect->update(ports, {_autoConnectSettings->autoConnectPixhawk()->rawValue().toBool(),
-                                           _autoConnectSettings->autoConnectSiKRadio()->rawValue().toBool(),
-                                           _autoConnectSettings->autoConnectLibrePilot()->rawValue().toBool()});
+        const SerialAutoConnect::Options options{_autoConnectSettings->autoConnectPixhawk()->rawValue().toBool(),
+                                                 _autoConnectSettings->autoConnectSiKRadio()->rawValue().toBool(),
+                                                 _autoConnectSettings->autoConnectLibrePilot()->rawValue().toBool()};
+        _serialAutoConnect->update(ports, options, _rgLinkConfigs);
     }
 #endif
 }

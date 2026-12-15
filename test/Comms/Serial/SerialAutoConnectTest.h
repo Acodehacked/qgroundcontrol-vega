@@ -10,5 +10,6 @@ private slots:
     void _compositeSelection_data();
     void _compositeSelection();
     void _discoveryDeadlineAndRetryState();
+    void _savedBaudTakesPrecedenceOverRadioGuess();
     void _replacementDeviceResetsConfiguration();
 };

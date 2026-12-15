@@ -420,9 +420,8 @@ bool SerialLink::_connect()
 
 void SerialLink::disconnect()
 {
-    if (isConnected()) {
-        (void) QMetaObject::invokeMethod(_worker, "disconnectFromPort", Qt::QueuedConnection);
-    }
+    // connectToPort may still be queued. Serialize close behind it on the worker thread.
+    (void) QMetaObject::invokeMethod(_worker, "disconnectFromPort", Qt::QueuedConnection);
 }
 
 void SerialLink::_onConnected()

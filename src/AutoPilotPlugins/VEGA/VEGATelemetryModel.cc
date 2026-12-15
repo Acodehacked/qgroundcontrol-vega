@@ -1258,13 +1258,13 @@ void VEGATelemetryModel::_onMavCommandResult(quint32 vehicleId, int targetCompon
 void VEGATelemetryModel::_onMissionItemsAvailable(bool removeAllRequested)
 {
     Q_UNUSED(removeAllRequested);
-    if (!_linkActive) {
+    // PlanManager also emits this signal after discarding a failed read's partial list.
+    if (!_linkActive || !_missionLastError.isEmpty()) {
         return;
     }
     MissionManager* const missionMgr = _vehicle ? _vehicle->missionManager() : nullptr;
     _missionItemCount = missionMgr ? static_cast<int>(missionMgr->missionItems().count()) : 0;
-    _missionLastError.clear();
-    _missionSyncStatus = (_missionItemCount == 0) ? tr("Synced (0 items — firmware empty count)")
+    _missionSyncStatus = (_missionItemCount == 1) ? tr("Synced (1 item)")
                                                   : tr("Synced (%1 items)").arg(_missionItemCount);
     emit missionStatusChanged();
 }
@@ -1275,7 +1275,7 @@ void VEGATelemetryModel::_onMissionError(int errorCode, const QString& errorMsg)
     if (!_linkActive) {
         return;
     }
-    _missionLastError = errorMsg;
+    _missionLastError = errorMsg.isEmpty() ? tr("Mission transfer failed.") : errorMsg;
     _missionSyncStatus = tr("Transfer Error");
     emit missionStatusChanged();
 }
@@ -1283,6 +1283,7 @@ void VEGATelemetryModel::_onMissionError(int errorCode, const QString& errorMsg)
 void VEGATelemetryModel::_onMissionInProgressChanged(bool inProgress)
 {
     if (_linkActive && inProgress) {
+        _missionLastError.clear();
         _missionSyncStatus = tr("In Progress");
         emit missionStatusChanged();
     }

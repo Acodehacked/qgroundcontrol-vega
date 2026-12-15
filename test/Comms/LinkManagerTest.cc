@@ -442,6 +442,19 @@ void LinkManagerTest::_verifyOpenPortRefusesSecondLink(const QString& holderPort
     verifyExpectedLogMessage();
     QVERIFY(!second->link());
 
+    // A direct link saved after auto-detection must explain the conflict without taking over.
+    auto* const radio = qobject_cast<SerialConfiguration*>(holder.get());
+    auto* const direct = qobject_cast<SerialConfiguration*>(second.get());
+    QVERIFY(radio && direct);
+    radio->setDynamic(true);
+    radio->setSikRadio(true);
+    direct->setBaud(115200);
+    expectAppMessage(QRegularExpression(QStringLiteral("SiK auto-connect opened .* at 57600 baud.*115200 baud")));
+    linkManager()->createConnectedLink(second.get());
+    verifyExpectedLogMessage();
+    QVERIFY(!second->link());
+    QVERIFY(holder->link() && holder->link()->isConnected());
+
     linkManager()->disconnectLink(holder->link());
     QTRY_VERIFY_WITH_TIMEOUT(!holder->link(), TestTimeout::shortMs());
 }
@@ -502,9 +515,6 @@ struct LinkManagerTest::PseudoTerminalPorts
         // The links go first: the scan below finds nothing to wait for, and would connect one that still waits
         // for its port.
         for (const SharedLinkConfigurationPtr& config : std::as_const(_links)) {
-            // A link can be disconnected only once it has connected.
-            (void) QTest::qWaitFor([&config] { return !config->link() || config->link()->isConnected(); },
-                                   TestTimeout::shortMs());
             if (config->link()) {
                 _test.linkManager()->disconnectLink(config->link());
                 (void) QTest::qWaitFor([&config] { return !config->link(); }, TestTimeout::shortMs());
@@ -578,6 +588,24 @@ void LinkManagerTest::_testManualSerialConnectOpensPortAtOnce()
 
     linkManager()->createConnectedLink(config.get());
     QVERIFY(config->link());
+    QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::shortMs());
+#else
+    QSKIP("A serial link that connects requires a Linux pseudo-terminal");
+#endif
+}
+
+void LinkManagerTest::_testSerialDisconnectWhileOpening()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    PseudoTerminalPorts ports(*this);
+    QVERIFY(ports.isValid());
+    const auto config = ports.addLink(QStringLiteral("Manual UART"), ports.first());
+    linkManager()->createConnectedLink(config.get());
+    QVERIFY(config->link());
+    linkManager()->disconnectLinkConfiguration(config.get());
+    QTRY_VERIFY_WITH_TIMEOUT(!config->link(), TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(SerialPortManager::instance()->canReservePort(ports.first()), TestTimeout::shortMs());
+    linkManager()->createConnectedLink(config.get());
     QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::shortMs());
 #else
     QSKIP("A serial link that connects requires a Linux pseudo-terminal");

@@ -38,6 +38,12 @@ void VEGAVehicleConfigUITest::_testVegaConfigAllSections()
             QVERIFY(vehicle);
             QVERIFY2(vehicle->vegaFirmware(), "VEGA ARIES MockLink was not identified as VEGA");
 
+            const QPointer<QQuickItem> status =
+                findVisibleItem(_rootItem, QStringLiteral("mainStatusText"), TestTimeout::mediumMs());
+            QVERIFY(status);
+            QTRY_VERIFY_WITH_TIMEOUT(status && status->property("text").toString().contains(QStringLiteral("Bench")),
+                                     TestTimeout::mediumMs());
+
             navigateToConfigureView();
             if (QTest::currentTestFailed()) {
                 return;

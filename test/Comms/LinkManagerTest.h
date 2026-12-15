@@ -15,6 +15,7 @@ private slots:
     void _testReservedSerialPortNotOpened();
     void _testManualConnectToSerialPortInUseSaysWhy();
     void _testManualSerialConnectOpensPortAtOnce();
+    void _testSerialDisconnectWhileOpening();
     void _testManualSerialConnectWaitsForPortAccess_data();
     void _testManualSerialConnectWaitsForPortAccess();
     void _testManualSerialConnectEndsWhenPortAccessIsDenied_data();

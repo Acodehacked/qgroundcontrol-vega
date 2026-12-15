@@ -219,7 +219,8 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     qCDebug(MockLinkLog) << this;
 
     if (_vegaAries) {
-        _mavBaseMode = 0;
+        // The board advertises mode zero as a custom mode even while disarmed.
+        _mavBaseMode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
         _mavCustomMode = 0;
     }
 

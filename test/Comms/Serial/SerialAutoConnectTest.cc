@@ -115,6 +115,52 @@ void SerialAutoConnectTest::_discoveryDeadlineAndRetryState()
     QVERIFY(discovery._configs.isEmpty());
 }
 
+void SerialAutoConnectTest::_savedBaudTakesPrecedenceOverRadioGuess()
+{
+    const SerialPortManager::Port board{QStringLiteral("/test/bridge"), QStringLiteral("COM6"),
+                                        QGCSerialPortInfo::BoardTypeSiKRadio, QStringLiteral("SiK Radio")};
+    const SerialPortManager::Port radio{QStringLiteral("/test/radio"), QStringLiteral("COM7"),
+                                        QGCSerialPortInfo::BoardTypeSiKRadio, QStringLiteral("SiK Radio")};
+    SerialPortManager ports(nullptr, [&] { return QList<SerialPortManager::Port>{board, radio}; });
+    const auto inventory = ports.availablePorts();
+    QList<SharedLinkConfigurationPtr> attempts;
+    SerialAutoConnect discovery(ports, [&](SharedLinkConfigurationPtr& config) { attempts.append(config); });
+    const SerialAutoConnect::Options options{.sikRadio = true};
+    auto saved = std::make_shared<SerialConfiguration>(QStringLiteral("Manual UART"));
+    saved->setPortName(board.portName);
+    saved->setBaud(115200);
+
+    discovery.update(inventory, options);
+    discovery._waitingPorts._deadlinesUs[board.systemLocation] = 0;
+    discovery._waitingPorts._deadlinesUs[radio.systemLocation] = 0;
+    discovery.update(inventory, options, {saved});
+    QCOMPARE(attempts.size(), 1);
+    attempts.first()->setSuppressAutoReconnect(true);
+    QVERIFY(discovery._configs.contains(radio.systemLocation));
+    QVERIFY(!discovery._waitingPorts.contains(board.systemLocation));
+    QVERIFY(!discovery._configs.contains(board.systemLocation));
+    QVERIFY(ports.canReservePort(board.portName));
+
+    saved->setAutoConnect(true);
+    discovery.update(inventory, options, {saved});
+    QVERIFY(!discovery._waitingPorts.contains(board.systemLocation));
+    saved->setBaud(57600);
+    discovery.update(inventory, options, {saved});
+    QVERIFY(discovery._waitingPorts.contains(board.systemLocation));
+    discovery._waitingPorts._deadlinesUs[board.systemLocation] = 0;
+    discovery.update(inventory, options, {saved});
+    QCOMPARE(attempts.size(), 2);
+    const auto config = discovery._configs.value(board.systemLocation);
+    QVERIFY(config);
+    config->resetReconnectBackoff();
+    saved->setBaud(115200);
+    discovery.update(inventory, options, {saved});
+    QCOMPARE(attempts.size(), 2);
+    discovery.update(inventory, options);
+    QCOMPARE(attempts.size(), 3);
+    QCOMPARE(attempts.last(), config);
+}
+
 UT_REGISTER_TEST(SerialAutoConnectTest, TestLabel::Unit, TestLabel::Comms)
 
 void SerialAutoConnectTest::_replacementDeviceResetsConfiguration()

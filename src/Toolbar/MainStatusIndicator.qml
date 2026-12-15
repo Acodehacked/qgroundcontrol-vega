@@ -161,12 +161,14 @@ RowLayout {
                     }
                 }
 
-                if (readinessStatus === VehicleReadiness.Status.Ready) {
+                const benchOnly = _activeVehicle.vegaFirmware && !_activeVehicle.supports.arming
+                if (!benchOnly && readinessStatus === VehicleReadiness.Status.Ready) {
                     _mainStatusBGColor = healthWarnings ? "yellow" : "green"
                     return mainStatusLabel._readyToFlyText
                 }
-                _mainStatusBGColor = (readinessStatus === VehicleReadiness.Status.NotReady) ? "red" : "yellow"
-                return mainStatusLabel._notReadyToFlyText
+                const notReady = benchOnly || readinessStatus === VehicleReadiness.Status.NotReady
+                _mainStatusBGColor = notReady ? "red" : "yellow"
+                return benchOnly ? qsTr("Bench · Not Ready") : mainStatusLabel._notReadyToFlyText
             } else {
                 _mainStatusBGColor = qgcPal.brandPrimary
                 return mainStatusLabel._disconnectedText
@@ -329,7 +331,13 @@ RowLayout {
                     QGCLabel {
                         Layout.fillWidth:   true
                         visible:            _activeVehicle && !_activeVehicle.supports.arming && !_armed
-                        text:               qsTr("Arming disabled by %1 firmware (no actuator path).").arg(_activeVehicle ? _activeVehicle.firmwareTypeString : "")
+                        text: {
+                            if (_activeVehicle && _activeVehicle.vegaFirmware) {
+                                return qsTr("VEGA bench mode disables arming. Telemetry and mission sync remain available.")
+                            }
+                            return qsTr("Arming disabled by %1 firmware (no actuator path).")
+                                .arg(_activeVehicle ? _activeVehicle.firmwareTypeString : "")
+                        }
                         wrapMode:           Text.WordWrap
                     }
 

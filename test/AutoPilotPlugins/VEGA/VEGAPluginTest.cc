@@ -1033,7 +1033,8 @@ void VEGAPluginTest::_testVegaFlightModesReadinessAndCapabilities()
     QVERIFY(!_vehicle->readiness()->canStartMission());
 
     QVERIFY(!telemetry->armed());
-    QCOMPARE(telemetry->flightModeLabel(), QStringLiteral("PreFlight"));
+    QTRY_COMPARE_WITH_TIMEOUT(_vehicle->flightMode(), QStringLiteral("Stabilize"), TestTimeout::mediumMs());
+    QCOMPARE(telemetry->flightModeLabel(), _vehicle->flightMode());
     QVERIFY(!telemetry->airspeedValid());
     QCOMPARE(telemetry->airspeedMs(), 0.0);
     QVERIFY(telemetry->missionUploadSupported());
@@ -1137,9 +1138,21 @@ void VEGAPluginTest::_testVegaReliabilityAndMissionProtocol()
     QTRY_VERIFY_WITH_TIMEOUT(telemetry->missionSyncStatus().contains(QStringLiteral("Synced")),
                              TestTimeout::mediumMs());
 
+    // A failed read ends with the same items-available signal as a successful empty list.
+    const QString timeoutMessage = QStringLiteral("Mission request list failed, maximum retries exceeded.");
+    QVERIFY(QMetaObject::invokeMethod(telemetry, "_onMissionInProgressChanged", Q_ARG(bool, true)));
+    const int timeoutCode = PlanManager::MaxRetryExceeded;
+    QVERIFY(QMetaObject::invokeMethod(telemetry, "_onMissionError", Q_ARG(int, timeoutCode),
+                                      Q_ARG(QString, timeoutMessage)));
+    QVERIFY(QMetaObject::invokeMethod(telemetry, "_onMissionInProgressChanged", Q_ARG(bool, false)));
+    QVERIFY(QMetaObject::invokeMethod(telemetry, "_onMissionItemsAvailable", Q_ARG(bool, false)));
+    QCOMPARE(telemetry->missionLastError(), timeoutMessage);
+    QCOMPARE(telemetry->missionSyncStatus(), QStringLiteral("Transfer Error"));
+
     // Interrupted first MISSION_REQUEST_LIST recovers cleanly via PlanManager retry
     _mockLink->setVegaMissionDropNextRequestList(true);
     telemetry->refreshMissionFromVehicle();
+    QVERIFY(telemetry->missionLastError().isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(telemetry->missionSyncStatus().contains(QStringLiteral("Synced")),
                              TestTimeout::mediumMs());
 

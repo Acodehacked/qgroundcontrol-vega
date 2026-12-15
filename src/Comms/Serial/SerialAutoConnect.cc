@@ -23,7 +23,8 @@ SerialAutoConnect::~SerialAutoConnect()
     qCDebug(SerialAutoConnectLog) << this;
 }
 
-void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, const Options& options)
+void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, const Options& options,
+                               const QList<SharedLinkConfigurationPtr>& savedLinks)
 {
     const auto isAbsentLocation = [&ports](const QString& location) {
         return std::none_of(ports.cbegin(), ports.cend(),
@@ -54,6 +55,18 @@ void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, cons
             !_ports.canAutoConnectPort(port.systemLocation)) {
             continue;
         }
+        // A CP210x USB bridge can also be a direct UART. A saved baud rate takes precedence
+        // over a guessed radio, including while a manual link is waiting for the user.
+        const bool isRadio = port.boardType == QGCSerialPortInfo::BoardTypeSiKRadio;
+        const qint32 baud = isRadio ? QSerialPort::Baud57600 : QSerialPort::Baud115200;
+        if (isRadio && std::ranges::any_of(savedLinks, [&](const SharedLinkConfigurationPtr& saved) {
+                const auto* serial = qobject_cast<const SerialConfiguration*>(saved.get());
+                return serial && !serial->isDynamic() && serial->baud() != baud &&
+                       _ports.isSamePort(serial->portName(), port.systemLocation);
+            })) {
+            _waitingPorts.remove(port.systemLocation);
+            continue;
+        }
         auto config = _configs.value(port.systemLocation);
         if (config) {
             if (!config->link() && !config->suppressAutoReconnect() && config->reconnectReady()) {
@@ -69,8 +82,8 @@ void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, cons
         auto* serialConfig = new SerialConfiguration(
             QCoreApplication::translate("LinkManager", "%1 on %2 (AutoConnect)").arg(port.boardName, port.portName));
         serialConfig->setUsbDirect(port.boardType == QGCSerialPortInfo::BoardTypePixhawk);
-        serialConfig->setSikRadio(port.boardType == QGCSerialPortInfo::BoardTypeSiKRadio);
-        serialConfig->setBaud(port.boardType == QGCSerialPortInfo::BoardTypeSiKRadio ? 57600 : 115200);
+        serialConfig->setSikRadio(isRadio);
+        serialConfig->setBaud(baud);
         serialConfig->setDynamic(true);
         serialConfig->setPortName(port.systemLocation);
         serialConfig->setAutoConnect(true);

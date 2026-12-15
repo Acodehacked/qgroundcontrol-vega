@@ -24,7 +24,8 @@ public:
     using Connect = std::function<void(SharedLinkConfigurationPtr&)>;
     SerialAutoConnect(SerialPortManager& ports, Connect connect);
     ~SerialAutoConnect();
-    void update(const QList<SerialPortManager::Port>& ports, const Options& options);
+    void update(const QList<SerialPortManager::Port>& ports, const Options& options,
+                const QList<SharedLinkConfigurationPtr>& savedLinks = {});
 
 private:
     static bool _allowed(QGCSerialPortInfo::BoardType_t boardType, const Options& options);
