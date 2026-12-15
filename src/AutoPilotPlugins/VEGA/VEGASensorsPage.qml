@@ -17,6 +17,12 @@ VEGAPageShell {
 
     readonly property bool _hasCaps: root.capabilities !== null
     readonly property bool _hasTelemetry: root.telemetry !== null
+    readonly property bool _calibrationReady: root.activeVehicle !== null && root._hasTelemetry &&
+                                               root.telemetry.linkActive && !root.activeVehicle.armed
+    readonly property bool _imuCalibrationReady: root._calibrationReady && root._hasCaps &&
+                                                  root.capabilities.imuState === VEGACapabilityModel.Available
+    readonly property bool _baroCalibrationReady: root._calibrationReady && root._hasCaps &&
+                                                   root.capabilities.baroState === VEGACapabilityModel.Available
     readonly property var _controller: root.parameterController
                                          ? root.parameterController
                                          : (root.activeVehicle && root.activeVehicle.autopilotPlugin
@@ -80,10 +86,10 @@ VEGAPageShell {
     }
 
     VEGAPhaseNoticeBanner {
-        objectName: "vegaSensors_calUnsupportedBanner"
+        objectName: "vegaSensors_calibrationAvailabilityBanner"
         Layout.fillWidth: true
-        title: qsTr("Runtime calibration is not implemented")
-        message: qsTr("MAV_CMD_PREFLIGHT_CALIBRATION is rejected. IMU and barometer calibrate at boot; the magnetometer is stubbed. Bias and filter parameters below apply to volatile RAM only.")
+        title: qsTr("Calibration availability")
+        message: qsTr("Gyroscope, accelerometer, and barometer calibration are supported while disarmed. Keep the vehicle still during calibration; results are held in RAM and do not survive reboot. Compass and level calibration are not implemented. Bias and filter parameter edits are also volatile.")
     }
 
     GridLayout {
@@ -99,7 +105,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSensors
             Layout.alignment: Qt.AlignTop
             title: qsTr("Calibration")
-            subtitle: qsTr("Runtime MAVLink calibration commands are disabled")
+            subtitle: qsTr("Calibration commands require a healthy sensor, live link, and disarmed vehicle")
 
             QGCLabel {
                 Layout.fillWidth: true
@@ -112,14 +118,16 @@ VEGAPageShell {
                 objectName: "vegaSensors_btnGyroCal"
                 Layout.fillWidth: true
                 text: qsTr("Gyro Calibration")
-                enabled: false
+                enabled: root._imuCalibrationReady
+                onClicked: root.activeVehicle.startCalibration(MAVLink.CalibrationGyro)
             }
 
             QGCButton {
                 objectName: "vegaSensors_btnAccelCal"
                 Layout.fillWidth: true
                 text: qsTr("Accelerometer Calibration")
-                enabled: false
+                enabled: root._imuCalibrationReady
+                onClicked: root.activeVehicle.startCalibration(MAVLink.CalibrationAccel)
             }
 
             QGCButton {
@@ -136,14 +144,16 @@ VEGAPageShell {
             }
 
             QGCButton {
+                objectName: "vegaSensors_btnBaroCal"
                 Layout.fillWidth: true
                 text: qsTr("Barometer Calibration")
-                enabled: false
+                enabled: root._baroCalibrationReady
+                onClicked: root.activeVehicle.startCalibration(MAVLink.CalibrationPX4Pressure)
             }
 
             QGCLabel {
                 Layout.fillWidth: true
-                text: qsTr("Boot-time calibration runs automatically at startup (IMU_CAL_SAMPLES = 50, BARO_CAL_SAMPLES = 10).")
+                text: qsTr("Calibration is unavailable while armed, disconnected, or when the matching sensor is not reporting healthy samples.")
                 color: VEGATheme.muted
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap

@@ -741,6 +741,7 @@ private:
         bool baroHealthy = true;
         bool gnssDetected = false;
         bool gnssFixValid = false;
+        bool homeValid = false;
         float rollDeg = 0.0f;
         float pitchDeg = 0.0f;
         float yawDeg = 0.0f;
@@ -750,6 +751,7 @@ private:
         uint8_t mavState = MAV_STATE_STANDBY;
         bool systemHealthExplicit = false;
         int sysHlthCode = 0;
+        uint16_t missionCount = 0;
         float cpuPct = 12.0f;
         float cpuPeakPct = 12.0f;
         float ramPct = 34.5f;

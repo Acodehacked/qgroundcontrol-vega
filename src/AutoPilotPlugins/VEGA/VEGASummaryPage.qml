@@ -110,7 +110,7 @@ VEGAPageShell {
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
         title: qsTr("RAM-only configuration")
-        message: qsTr("Parameter changes take effect immediately but reset when the vehicle reboots. Arming, mode switching, motor output and flash persistence are not available in the current firmware.")
+        message: qsTr("Arming, mode selection, PWM output, and mission operations are implemented. MOTOR_ENABLE defaults to 0, and settings reset after reboot because non-volatile parameter storage is not implemented.")
     }
 
     GridLayout {
@@ -395,22 +395,12 @@ VEGAPageShell {
         VEGACard {
             Layout.fillWidth: true
             Layout.columnSpan: root._twoColSummary ? 2 : 1
-            title: qsTr("Unsupported Firmware Actions")
-            subtitle: qsTr("Disabled until firmware implements safe actuator, mode, and flash paths")
+            title: qsTr("Firmware Actions")
+            subtitle: qsTr("Use QGC vehicle controls for arming, mode selection, and mission upload")
 
             Flow {
                 Layout.fillWidth: true
                 spacing: VEGATheme.controlGap
-
-                QGCButton {
-                    text: qsTr("Arm Vehicle")
-                    enabled: false
-                }
-
-                QGCButton {
-                    text: qsTr("Switch Flight Mode")
-                    enabled: false
-                }
 
                 QGCButton {
                     text: qsTr("Save Parameters to Flash")
@@ -420,7 +410,7 @@ VEGAPageShell {
 
             QGCLabel {
                 Layout.fillWidth: true
-                text: qsTr("These actions remain disabled because the firmware does not advertise safe arming, mode switching or persistent parameter storage.")
+                text: qsTr("Arming remains subject to firmware pre-arm checks. Parameter saving is unavailable because settings are RAM-only.")
                 color: VEGATheme.textSecondary
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap

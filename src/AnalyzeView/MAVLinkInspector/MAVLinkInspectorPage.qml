@@ -336,6 +336,23 @@ AnalyzePage {
                     }
                 }
             }
+
+            QGCLabel {
+                objectName:         "mavlinkInspector_emptyState"
+                anchors.centerIn:   messageGrid
+                width:              messageGrid.width * 0.85
+                visible:            !curMessage || (curCompID !== 0 && curCompID !== curMessage.compId)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode:           Text.WordWrap
+                color:              qgcPal.textDisabled
+                text:               !curSystem
+                                        ? qsTr("Connect to a vehicle to inspect MAVLink messages.")
+                                        : (curSystem.messages.count === 0
+                                            ? qsTr("Waiting for MAVLink messages…")
+                                            : (curCompID !== 0
+                                                ? qsTr("No messages are available for the selected component.")
+                                                : qsTr("Select a message to inspect its fields.")))
+            }
         }
     }
 }

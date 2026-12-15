@@ -743,19 +743,30 @@ void VEGACapabilityModel::_evaluate()
     // 8. Motor Outputs
     if (haveSysStatus && (presentBits & MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS)) {
         _motorOutputState = CapabilityState::Available;
-        _motorOutputDetail = tr("Motor outputs advertised in SYS_STATUS");
+        const bool motorOutputsEnabled = (enabledBits & MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS) != 0U;
+        _motorOutputDetail = motorOutputsEnabled
+                                 ? tr("PWM output path enabled; arming still requires passing pre-arm checks")
+                                 : tr("PWM output path available; MOTOR_ENABLE is currently disabled");
     } else {
         _motorOutputState = CapabilityState::Unsupported;
-        _motorOutputDetail = tr("No motor outputs or PWM/ESC mixer path wired in current VEGA ARIES firmware");
+        _motorOutputDetail = tr("PWM output path not advertised by the connected firmware");
     }
 
     // 9. Safety / Arming & System Health
-    if (_vehicle->readyToFlyAvailable()) {
-        _armingState = CapabilityState::Available;
-        _armingDetail = _vehicle->readyToFly() ? tr("Pre-arm checks passing") : tr("Pre-arm checks failing");
+    const FirmwarePlugin* const firmwarePlugin = _vehicle->firmwarePlugin();
+    if (firmwarePlugin && firmwarePlugin->supportsArming(_vehicle)) {
+        if (_vehicle->readyToFlyAvailable() && _vehicle->readyToFly()) {
+            _armingState = CapabilityState::Available;
+            _armingDetail = tr("Pre-arm checks passing");
+        } else {
+            _armingState = CapabilityState::Supported;
+            _armingDetail = _vehicle->readyToFlyAvailable()
+                                ? tr("Arming is supported; resolve the reported pre-arm checks before arming")
+                                : tr("Arming is supported; waiting for the firmware pre-arm check status");
+        }
     } else {
         _armingState = CapabilityState::Unsupported;
-        _armingDetail = tr("Arming state machine and pre-arm safety checks are unsupported (ARM_DISARM denied)");
+        _armingDetail = tr("Arming is not supported by the connected firmware");
     }
 
     const QString hbStatusLabel =

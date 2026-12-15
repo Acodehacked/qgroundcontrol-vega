@@ -1366,13 +1366,13 @@
       "type": "Int32",
       "group": "Flight Capabilities",
       "category": "Flight",
-      "default": 0,
-      "min": 0,
-      "max": 0,
+      "default": 1,
+      "min": 1,
+      "max": 1,
       "decimalPlaces": 0,
       "readOnly": true,
-      "shortDesc": "PWM outputs operational",
-      "longDesc": "Read-only capability flag; 0 means firmware motor/PWM outputs are not operational."
+      "shortDesc": "PWM output path available",
+      "longDesc": "Read-only capability flag; 1 means the firmware includes the PWM output path. MOTOR_ENABLE remains off by default."
     },
     {
       "name": "RC_PROTO_CAP",
@@ -1386,6 +1386,46 @@
       "readOnly": true,
       "shortDesc": "RC protocol capability",
       "longDesc": "Read-only capability flag; 0 means no RC receiver protocol is enabled."
+    },
+    {
+      "name": "MOTOR_ENABLE",
+      "type": "Int32",
+      "group": "Actuator Output",
+      "category": "Flight",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Enable PWM actuator output",
+      "longDesc": "RAM-only safety gate. Defaults to 0. Setting to 1 enables PWM outputs; keep disabled until the actuator wiring and bench checks are complete."
+    },
+    {
+      "name": "MOTOR_PWM_HZ",
+      "type": "Int32",
+      "group": "Actuator Output",
+      "category": "Flight",
+      "default": 50,
+      "min": 50,
+      "max": 400,
+      "decimalPlaces": 0,
+      "units": "Hz",
+      "readOnly": false,
+      "shortDesc": "PWM output frequency",
+      "longDesc": "RAM-only PWM frequency for actuator outputs, from 50 to 400 Hz."
+    },
+    {
+      "name": "MOTOR_MAP",
+      "type": "Int32",
+      "group": "Actuator Output",
+      "category": "Flight",
+      "default": 12816,
+      "min": 0,
+      "max": 30583,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Motor output channel map",
+      "longDesc": "RAM-only packed four-nibble map for the four motor PWM channels."
     }
   ]
 }

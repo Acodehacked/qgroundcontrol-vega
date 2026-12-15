@@ -19,14 +19,14 @@ VEGAPageShell {
     VEGAPageHeader {
         Layout.fillWidth: true
         title: qsTr("Flight Operations & Telemetry Dashboard")
-        description: qsTr("Live flight telemetry, read-only mode & arming state, MAVLink command reliability, mission protocol compatibility, and telemetry logging status.")
+        description: qsTr("Live flight telemetry, command and mode capability, mission transfer, and telemetry logging status.")
     }
 
     VEGAPhaseNoticeBanner {
         objectName: "vegaFlightOps_safetyBanner"
         Layout.fillWidth: true
-        title: qsTr("Monitor-Only Operations — No Actuator or Auto-Flight Path")
-        message: qsTr("VEGA ARIES ARIES020 has no actuator mixer or onboard mission sequencer. Arming returns DENIED, flight commands return UNSUPPORTED, and mission upload is disabled. Only verified query commands and empty MISSION_REQUEST_LIST sync are supported.")
+        title: qsTr("Commands are gated; hardware validation is pending")
+        message: qsTr("Arming, mode changes, home setting, RTL, takeoff, landing, and mission transfer are implemented. MOTOR_ENABLE defaults to 0 and pre-arm checks must pass. These paths have not been verified on the physical board; keep the board unpowered from actuators until wiring and bench checks are complete.")
     }
 
     // 1. Live Flight Telemetry Dashboard
@@ -48,7 +48,7 @@ VEGAPageShell {
                 return qsTr("%1 · %2").arg(mode).arg(armText)
             }
             valueColor: (root._hasTelemetry && root.telemetry.armed) ? VEGATheme.accent : VEGATheme.textPrimary
-            detail: qsTr("Read-only HEARTBEAT state; MAV_CMD_DO_SET_MODE returns UNSUPPORTED and ARM_DISARM returns DENIED")
+            detail: qsTr("HEARTBEAT reports mode and arm state; QGC mode and arming commands are supported subject to firmware checks")
             showDivider: true
         }
 
@@ -271,7 +271,7 @@ VEGAPageShell {
         objectName: "vegaFlightOps_commandsCard"
         Layout.fillWidth: true
         title: qsTr("Flight Operations & Protocol Probes")
-        subtitle: qsTr("Actuator flight commands are disabled cleanly; safe MAVLink queries remain active")
+        subtitle: qsTr("Use the standard QGC vehicle controls; these command entries report firmware responses")
 
         Flow {
             Layout.fillWidth: true
@@ -279,32 +279,38 @@ VEGAPageShell {
 
             QGCButton {
                 objectName: "vegaFlightOps_btnArm"
-                text: qsTr("Arm (Denied)")
-                enabled: false
+                text: qsTr("Arm")
+                enabled: root._linkLive && root.activeVehicle !== null && !root.telemetry.armed &&
+                         root.activeVehicle.readyToFly
+                onClicked: root.telemetry.probeCommand(400, 1.0)
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnDisarm"
-                text: qsTr("Disarm (Denied)")
-                enabled: false
+                text: qsTr("Disarm")
+                enabled: root._linkLive && root.telemetry.armed
+                onClicked: root.telemetry.probeCommand(400, 0.0)
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnTakeoff"
-                text: qsTr("Takeoff (Unsupported)")
-                enabled: false
+                text: qsTr("Takeoff")
+                enabled: root._linkLive && root.telemetry.armed
+                onClicked: root.telemetry.probeCommand(22, 0.0)
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnLand"
-                text: qsTr("Land (Unsupported)")
-                enabled: false
+                text: qsTr("Land")
+                enabled: root._linkLive && root.telemetry.armed
+                onClicked: root.telemetry.probeCommand(21, 0.0)
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnRtl"
-                text: qsTr("Return Home (Unsupported)")
-                enabled: false
+                text: qsTr("Return Home")
+                enabled: root._linkLive && root.telemetry.armed && root.telemetry.gnssFixValid
+                onClicked: root.telemetry.probeCommand(20, 0.0)
             }
         }
 
@@ -352,7 +358,7 @@ VEGAPageShell {
         objectName: "vegaFlightOps_missionLogCard"
         Layout.fillWidth: true
         title: qsTr("Mission Protocol Compatibility & Telemetry Logging")
-        subtitle: qsTr("Download-only MISSION_REQUEST_LIST support and QGC .tlog recording configuration")
+        subtitle: qsTr("Mission upload, download, and QGC .tlog recording configuration")
 
         VEGAKeyValueRow {
             objectName: "vegaFlightOps_missionStatusRow"
@@ -362,7 +368,7 @@ VEGAPageShell {
                        : qsTr("Unavailable")
             detail: root._hasTelemetry && root.telemetry.missionLastError !== ""
                         ? root.telemetry.missionLastError
-                        : qsTr("MISSION_REQUEST_LIST returns MISSION_COUNT(0); MISSION_COUNT/ITEM upload and MISSION_CLEAR_ALL are unsupported by firmware")
+                        : qsTr("Mission transfer is supported for up to 50 validated navigation items and is blocked while armed")
             showDivider: true
         }
 
