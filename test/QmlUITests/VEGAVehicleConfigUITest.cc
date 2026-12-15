@@ -393,7 +393,7 @@ void VEGAVehicleConfigUITest::_testVegaPhase3PagesAndControls()
             QVERIFY(clickButtonScrolled(QStringLiteral("vegaConfig_nav_sensors"),
                                         QStringLiteral("vegaConfig_navFlickable")));
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaSensors_root"), 3000));
-            QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaSensors_calUnsupportedBanner"), 3000));
+            QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaSensors_calibrationAvailabilityBanner"), 3000));
             QQuickItem* const magBadge =
                 findVisibleItemScrolled(QStringLiteral("vegaSensors_magBadge"), QStringLiteral("vegaSensors_root"));
             QVERIFY(magBadge);

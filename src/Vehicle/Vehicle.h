@@ -568,7 +568,7 @@ public:
 
     const StandardModes* standardModes() const { return _standardModes; }
 
-    void startCalibration   (QGCMAVLink::CalibrationType calType);
+    Q_INVOKABLE void startCalibration(QGCMAVLink::CalibrationType calType);
     void stopCalibration    (bool showError);
 
     FactGroup* vehicleFactGroup() { return _vehicleFactGroup; }
