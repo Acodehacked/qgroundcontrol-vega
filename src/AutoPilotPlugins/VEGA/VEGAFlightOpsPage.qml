@@ -25,8 +25,8 @@ VEGAPageShell {
     VEGAPhaseNoticeBanner {
         objectName: "vegaFlightOps_safetyBanner"
         Layout.fillWidth: true
-        title: qsTr("Commands are gated; hardware validation is pending")
-        message: qsTr("Arming, mode changes, home setting, RTL, takeoff, landing, and mission transfer are implemented. MOTOR_ENABLE defaults to 0 and pre-arm checks must pass. These paths have not been verified on the physical board; keep the board unpowered from actuators until wiring and bench checks are complete.")
+        title: qsTr("Bench testing only")
+        message: qsTr("Keep actuators disconnected. You can inspect telemetry and transfer missions in RAM. Arming, flight commands and motor tests are disabled.")
     }
 
     // 1. Live Flight Telemetry Dashboard
@@ -40,7 +40,7 @@ VEGAPageShell {
             objectName: "vegaFlightOps_modeArmedRow"
             label: qsTr("Flight Mode & Arm State")
             value: {
-                if (!root._hasTelemetry || !root.telemetry.linkActive) {
+                if (!root._linkLive) {
                     return qsTr("Unavailable")
                 }
                 const mode = root.telemetry.flightModeLabel !== "" ? root.telemetry.flightModeLabel : qsTr("PreFlight")
@@ -48,7 +48,7 @@ VEGAPageShell {
                 return qsTr("%1 · %2").arg(mode).arg(armText)
             }
             valueColor: (root._hasTelemetry && root.telemetry.armed) ? VEGATheme.accent : VEGATheme.textPrimary
-            detail: qsTr("HEARTBEAT reports mode and arm state; QGC mode and arming commands are supported subject to firmware checks")
+            detail: qsTr("Mode and arm state come from the last vehicle heartbeat.")
             showDivider: true
         }
 
@@ -271,7 +271,7 @@ VEGAPageShell {
         objectName: "vegaFlightOps_commandsCard"
         Layout.fillWidth: true
         title: qsTr("Flight Operations & Protocol Probes")
-        subtitle: qsTr("Use the standard QGC vehicle controls; these command entries report firmware responses")
+        subtitle: qsTr("Disarm and telemetry queries remain available on a live link.")
 
         Flow {
             Layout.fillWidth: true
@@ -280,9 +280,7 @@ VEGAPageShell {
             QGCButton {
                 objectName: "vegaFlightOps_btnArm"
                 text: qsTr("Arm")
-                enabled: root._linkLive && root.activeVehicle !== null && !root.telemetry.armed &&
-                         root.activeVehicle.readyToFly
-                onClicked: root.telemetry.probeCommand(400, 1.0)
+                enabled: false
             }
 
             QGCButton {
@@ -295,22 +293,19 @@ VEGAPageShell {
             QGCButton {
                 objectName: "vegaFlightOps_btnTakeoff"
                 text: qsTr("Takeoff")
-                enabled: root._linkLive && root.telemetry.armed
-                onClicked: root.telemetry.probeCommand(22, 0.0)
+                enabled: false
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnLand"
                 text: qsTr("Land")
-                enabled: root._linkLive && root.telemetry.armed
-                onClicked: root.telemetry.probeCommand(21, 0.0)
+                enabled: false
             }
 
             QGCButton {
                 objectName: "vegaFlightOps_btnRtl"
                 text: qsTr("Return Home")
-                enabled: root._linkLive && root.telemetry.armed && root.telemetry.gnssFixValid
-                onClicked: root.telemetry.probeCommand(20, 0.0)
+                enabled: false
             }
         }
 
@@ -321,7 +316,7 @@ VEGAPageShell {
             QGCButton {
                 objectName: "vegaFlightOps_btnQueryVersion"
                 text: qsTr("Query AUTOPILOT_VERSION")
-                enabled: root._hasTelemetry && root.telemetry.linkActive
+                enabled: root._linkLive
                 onClicked: {
                     if (root.telemetry) {
                         root.telemetry.requestAutopilotCapabilities()
@@ -332,7 +327,7 @@ VEGAPageShell {
             QGCButton {
                 objectName: "vegaFlightOps_btnQuerySysStatus"
                 text: qsTr("Request SYS_STATUS")
-                enabled: root._hasTelemetry && root.telemetry.linkActive
+                enabled: root._linkLive
                 onClicked: {
                     if (root.telemetry) {
                         root.telemetry.requestTelemetrySnapshot(1)
@@ -343,7 +338,7 @@ VEGAPageShell {
             QGCButton {
                 objectName: "vegaFlightOps_btnDownloadMission"
                 text: qsTr("Sync Mission Count")
-                enabled: root._hasTelemetry && root.telemetry.linkActive
+                enabled: root._linkLive
                 onClicked: {
                     if (root.telemetry) {
                         root.telemetry.refreshMissionFromVehicle()
@@ -368,7 +363,7 @@ VEGAPageShell {
                        : qsTr("Unavailable")
             detail: root._hasTelemetry && root.telemetry.missionLastError !== ""
                         ? root.telemetry.missionLastError
-                        : qsTr("Mission transfer is supported for up to 50 validated navigation items and is blocked while armed")
+                        : qsTr("RAM holds 50 items. Use automatic continuation and set home before sending absolute altitudes.")
             showDivider: true
         }
 

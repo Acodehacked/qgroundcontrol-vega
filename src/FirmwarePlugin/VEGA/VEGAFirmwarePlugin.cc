@@ -62,21 +62,22 @@ AutoPilotPlugin* VEGAFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 bool VEGAFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
 {
     Q_UNUSED(vehicle);
-    constexpr FirmwareCapabilities available = SetFlightModeCapability;
-    return (capabilities & available) == capabilities;
+    Q_UNUSED(capabilities);
+    return false;
 }
 
 QStringList VEGAFirmwarePlugin::flightModes(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
-    return {tr("Stabilize"), tr("Alt Hold"), tr("Loiter"), tr("RTL"), tr("Land"),
-            tr("Takeoff"), tr("Manual"), tr("Guided"), tr("Auto")};
+    return {};
 }
 
 QString VEGAFirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) const
 {
     if (base_mode & MAV_MODE_FLAG_CUSTOM_MODE_ENABLED) {
-        const QStringList modes = flightModes(nullptr);
+        // Preserve wire IDs for incoming heartbeats even with an empty selection list.
+        const QStringList modes = {tr("Stabilize"), tr("Alt Hold"), tr("Loiter"), tr("RTL"), tr("Land"),
+                                   tr("Takeoff"), tr("Manual"), tr("Guided"), tr("Auto")};
         if (custom_mode < static_cast<uint32_t>(modes.size())) {
             return modes.at(static_cast<qsizetype>(custom_mode));
         }
@@ -92,19 +93,12 @@ QString VEGAFirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) 
 bool VEGAFirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_mode,
                                        uint32_t* custom_mode) const
 {
-    if (!base_mode || !custom_mode) {
-        return false;
+    Q_UNUSED(flightMode);
+    if (base_mode) {
+        *base_mode = 0;
     }
-
-    *base_mode = 0;
-    *custom_mode = 0;
-    const QStringList modes = flightModes(nullptr);
-    for (qsizetype i = 0; i < modes.size(); ++i) {
-        if (flightMode.compare(modes.at(i), Qt::CaseInsensitive) == 0) {
-            *base_mode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
-            *custom_mode = static_cast<uint32_t>(i);
-            return true;
-        }
+    if (custom_mode) {
+        *custom_mode = 0;
     }
     return false;
 }
@@ -118,7 +112,8 @@ QList<MAV_CMD> VEGAFirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleC
 
 bool VEGAFirmwarePlugin::supportsArming(const Vehicle* vehicle) const
 {
-    return isVegaAriesVehicle(vehicle);
+    Q_UNUSED(vehicle);
+    return false;
 }
 
 bool VEGAFirmwarePlugin::supportsSetHome(const Vehicle* vehicle) const

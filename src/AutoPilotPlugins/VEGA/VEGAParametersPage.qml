@@ -722,7 +722,8 @@ Item {
                                 objectName: "vegaParams_applyButton"
                                 text: qsTr("Apply to RAM")
                                 primary: true
-                                enabled: root._controller !== null &&
+                                enabled: root.activeVehicle !== null && !root.activeVehicle.armed &&
+                                         root._controller !== null &&
                                          root._selectedEntry !== null &&
                                          !root._selectedEntry.readOnly &&
                                          root._selectedEntry.presentOnVehicle &&
@@ -757,7 +758,8 @@ Item {
                                          (root._selectedEntry.writeState === VEGAParameterController.WriteState.WriteTimedOut ||
                                           root._selectedEntry.writeState === VEGAParameterController.WriteState.ConnectionLost ||
                                           root._selectedEntry.writeState === VEGAParameterController.WriteState.WriteRejected)
-                                enabled: root._controller !== null &&
+                                enabled: root.activeVehicle !== null && !root.activeVehicle.armed &&
+                                         root._controller !== null &&
                                          root._selectedEntry !== null &&
                                          root._selectedEntry.draftValid &&
                                          !root._controller.writeInProgress

@@ -50,7 +50,7 @@ void VEGAVehicleConfigUITest::_testVegaConfigAllSections()
             QVERIFY2(!stockSummary || !stockSummary->isVisible(),
                      "Stock vehicleConfig_summary should be hidden when VEGA Vehicle Setup is active");
 
-            QQuickItem* const pageLoader = findVisibleItem(_rootItem, QStringLiteral("vegaConfig_pageLoader"), 3000);
+            QPointer<QQuickItem> pageLoader = findVisibleItem(_rootItem, QStringLiteral("vegaConfig_pageLoader"), 3000);
             QVERIFY2(pageLoader, "vegaConfig_pageLoader not found");
 
             static const QStringList kAllSectionIds = {
@@ -72,13 +72,14 @@ void VEGAVehicleConfigUITest::_testVegaConfigAllSections()
                          qPrintable(QStringLiteral("Failed to click VEGA nav button: %1").arg(navObjName)));
 
                 QTRY_VERIFY2_WITH_TIMEOUT(
-                    pageLoader->property("status").toInt() == 1 &&
+                    pageLoader && pageLoader->property("status").toInt() == 1 &&
                         pageLoader->property("item").value<QQuickItem*>() != nullptr,
                     qPrintable(QStringLiteral("VEGA page did not finish loading for section: %1").arg(sectionId)),
                     3000);
 
+                QVERIFY(pageLoader);
                 QQuickItem* const pageItem = pageLoader->property("item").value<QQuickItem*>();
-                QVERIFY2(pageItem->isVisible() && (pageItem->width() > 0.0) && (pageItem->height() > 0.0),
+                QVERIFY2(pageItem && pageItem->isVisible() && (pageItem->width() > 0.0) && (pageItem->height() > 0.0),
                          qPrintable(QStringLiteral("VEGA page item is hidden or zero-sized: %1").arg(sectionId)));
 
                 if (sectionId == QLatin1String("parameters")) {
@@ -89,7 +90,7 @@ void VEGAVehicleConfigUITest::_testVegaConfigAllSections()
 
             // The rail uses QGC's native SubMenuButton, so hover and keyboard activation must work without
             // VEGA-specific event handling.
-            QQuickItem* const summaryNav = findVisibleItem(_rootItem, QStringLiteral("vegaConfig_nav_summary"), 3000);
+            QPointer<QQuickItem> summaryNav = findVisibleItem(_rootItem, QStringLiteral("vegaConfig_nav_summary"), 3000);
             QVERIFY2(summaryNav, "Missing VEGA summary navigation button for interaction checks");
             QVERIFY2(scrollIntoView(summaryNav, QStringLiteral("vegaConfig_navFlickable")),
                      "Failed to scroll the VEGA summary navigation button into view");
@@ -97,18 +98,19 @@ void VEGAVehicleConfigUITest::_testVegaConfigAllSections()
             const QPointF summaryCenter =
                 summaryNav->mapToScene(QPointF(summaryNav->width() / 2, summaryNav->height() / 2));
             QTest::mouseMove(_window, summaryCenter.toPoint());
-            QTRY_VERIFY2_WITH_TIMEOUT(summaryNav->property("hovered").toBool(),
+            QTRY_VERIFY2_WITH_TIMEOUT(summaryNav && summaryNav->property("hovered").toBool(),
                                       "VEGA navigation button did not enter the hover state", 2000);
 
             QTest::mouseMove(_window, QPoint(_window->width() - 2, 2));
-            QTRY_VERIFY2_WITH_TIMEOUT(!summaryNav->property("hovered").toBool(),
+            QTRY_VERIFY2_WITH_TIMEOUT(summaryNav && !summaryNav->property("hovered").toBool(),
                                       "VEGA navigation button did not leave the hover state", 2000);
 
+            QVERIFY(summaryNav);
             summaryNav->forceActiveFocus();
-            QTRY_VERIFY2_WITH_TIMEOUT(_window->property("activeFocusItem").value<QQuickItem*>() == summaryNav,
+            QTRY_VERIFY2_WITH_TIMEOUT(summaryNav && _window->activeFocusItem() == summaryNav.data(),
                                       "VEGA navigation button did not take keyboard focus", 2000);
             QTest::keyClick(_window, Qt::Key_Space);
-            QTRY_VERIFY2_WITH_TIMEOUT(pageLoader->property("item").value<QQuickItem*>() &&
+            QTRY_VERIFY2_WITH_TIMEOUT(pageLoader && pageLoader->property("item").value<QQuickItem*>() &&
                                           pageLoader->property("item").value<QQuickItem*>()->objectName() ==
                                               QLatin1String("vegaSummary_root"),
                                       "Space did not activate the focused VEGA navigation button", 3000);
@@ -185,7 +187,7 @@ void VEGAVehicleConfigUITest::_testVegaParameterBrowserAndFiltering()
             QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 2, 3000);
             ctrl->setCategoryFilter(QStringLiteral("All"));
             ctrl->setEditableFilter(QStringLiteral("Read-Only"));
-            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 41, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 42, 3000);
             QVERIFY(clickButton(QStringLiteral("vegaParams_clearFiltersButton")));
             QTRY_COMPARE_WITH_TIMEOUT(ctrl->parameterModel()->rowCount(), 108, 3000);
 
@@ -529,11 +531,11 @@ void VEGAVehicleConfigUITest::_testVegaPhase4FlightOpsAndPlanViewUI()
                                         QStringLiteral("vegaFlightOps_root")));
             QTRY_COMPARE_WITH_TIMEOUT(telemetry->commandHistoryCount(), 0, TestTimeout::mediumMs());
 
-            // 2. VEGA mode selection is exposed through the firmware plugin.
+            // 2. Reported modes stay read-only on the bench.
             QVERIFY(clickButtonScrolled(QStringLiteral("vegaConfig_nav_flightModes"),
                                         QStringLiteral("vegaConfig_navFlickable")));
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vegaFlightModes_root"), 3000));
-            QVERIFY(verifyEnabled(QStringLiteral("vegaFlightModes_modeSelect"), true,
+            QVERIFY(verifyEnabled(QStringLiteral("vegaFlightModes_modeSelect"), false,
                                   QStringLiteral("VEGA flight mode selector")));
 
             // 3. Mission upload is supported; the toolbar also requires a non-empty plan.

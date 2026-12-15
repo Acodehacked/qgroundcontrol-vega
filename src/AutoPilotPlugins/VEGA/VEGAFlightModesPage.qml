@@ -24,8 +24,8 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("Flight mode selection available")
-        message: qsTr("Select a firmware mode while connected. RC receiver input and physical mode-switch assignments are not implemented; motor output remains gated by MOTOR_ENABLE and pre-arm checks.")
+        title: qsTr("Reported flight mode")
+        message: qsTr("The bench build displays heartbeat mode IDs for diagnostics. Mode changes and RC control are disabled.")
     }
 
     GridLayout {
@@ -151,7 +151,7 @@ VEGAPageShell {
     VEGACard {
         Layout.fillWidth: true
         title: qsTr("Reported Mode")
-        subtitle: qsTr("HEARTBEAT state and custom-mode selection")
+        subtitle: qsTr("Read-only HEARTBEAT state")
 
         VEGAKeyValueRow {
             objectName: "vegaFlightModes_modeValue"
@@ -199,7 +199,7 @@ VEGAPageShell {
             }
 
             QGCLabel {
-                text: qsTr("Mode changes use MAV_CMD_DO_SET_MODE. RC switch assignment remains unavailable.")
+                text: qsTr("Mode changes are disabled during bench tests.")
                 color: VEGATheme.muted
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap

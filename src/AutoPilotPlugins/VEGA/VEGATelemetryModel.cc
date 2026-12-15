@@ -259,19 +259,19 @@ void VEGATelemetryModel::requestTelemetrySnapshot(int messageId)
 
 void VEGATelemetryModel::refreshMissionFromVehicle()
 {
-    if (!_vehicle || !_linkActive) {
-        _missionSyncStatus = QStringLiteral("Disconnected");
-        _missionLastError = tr("Vehicle link is inactive");
+    if (!_vehicle || !_linkActive || _telemetryStale) {
+        _missionSyncStatus = tr("Disconnected");
+        _missionLastError = tr("Wait for fresh vehicle telemetry before requesting a mission.");
         emit missionStatusChanged();
         return;
     }
 
     MissionManager* const missionMgr = _vehicle->missionManager();
-    if (!missionMgr) {
+    if (!missionMgr || missionMgr->inProgress()) {
         return;
     }
 
-    _missionSyncStatus = QStringLiteral("Downloading");
+    _missionSyncStatus = tr("Downloading");
     _missionLastError.clear();
     emit missionStatusChanged();
     missionMgr->loadFromVehicle();
@@ -283,6 +283,25 @@ void VEGATelemetryModel::probeCommand(int commandId, float param1)
         _appendCommandHistory(commandId, QStringLiteral("No Link"),
                               tr("Cannot transmit command while link is inactive"), true);
         return;
+    }
+
+    // A probe must not start an operation on an older board image.
+    switch (commandId) {
+        case MAV_CMD_COMPONENT_ARM_DISARM:
+            if (param1 == 0.0f) {
+                break;
+            }
+            [[fallthrough]];
+        case MAV_CMD_DO_MOTOR_TEST:
+        case MAV_CMD_NAV_TAKEOFF:
+        case MAV_CMD_NAV_LAND:
+        case MAV_CMD_NAV_RETURN_TO_LAUNCH:
+        case MAV_CMD_MISSION_START:
+        case MAV_CMD_DO_SET_MODE:
+            _appendCommandHistory(commandId, tr("Blocked"), tr("Flight commands are disabled on the bench."), true);
+            return;
+        default:
+            break;
     }
 
     _vehicle->sendMavCommand(_vehicle->defaultComponentId(), static_cast<MAV_CMD>(commandId), false, param1);
@@ -420,6 +439,10 @@ void VEGATelemetryModel::_onLinkStateChanged()
     _updateLinkActiveState();
 
     if (!_linkActive) {
+        _missionItemCount = 0;
+        _missionSyncStatus = tr("Disconnected");
+        _missionLastError = tr("Vehicle link lost. Wait for telemetry, then sync the mission again.");
+        emit missionStatusChanged();
         _resetLiveTelemetry();
         return;
     }
@@ -1235,6 +1258,9 @@ void VEGATelemetryModel::_onMavCommandResult(quint32 vehicleId, int targetCompon
 void VEGATelemetryModel::_onMissionItemsAvailable(bool removeAllRequested)
 {
     Q_UNUSED(removeAllRequested);
+    if (!_linkActive) {
+        return;
+    }
     MissionManager* const missionMgr = _vehicle ? _vehicle->missionManager() : nullptr;
     _missionItemCount = missionMgr ? static_cast<int>(missionMgr->missionItems().count()) : 0;
     _missionLastError.clear();
@@ -1246,6 +1272,9 @@ void VEGATelemetryModel::_onMissionItemsAvailable(bool removeAllRequested)
 void VEGATelemetryModel::_onMissionError(int errorCode, const QString& errorMsg)
 {
     Q_UNUSED(errorCode);
+    if (!_linkActive) {
+        return;
+    }
     _missionLastError = errorMsg;
     _missionSyncStatus = tr("Transfer Error");
     emit missionStatusChanged();
@@ -1253,7 +1282,7 @@ void VEGATelemetryModel::_onMissionError(int errorCode, const QString& errorMsg)
 
 void VEGATelemetryModel::_onMissionInProgressChanged(bool inProgress)
 {
-    if (inProgress) {
+    if (_linkActive && inProgress) {
         _missionSyncStatus = tr("In Progress");
         emit missionStatusChanged();
     }

@@ -18,7 +18,8 @@ VEGAPageShell {
     readonly property bool _hasCaps: root.capabilities !== null
     readonly property bool _hasTelemetry: root.telemetry !== null
     readonly property bool _calibrationReady: root.activeVehicle !== null && root._hasTelemetry &&
-                                               root.telemetry.linkActive && !root.activeVehicle.armed
+                                               root.telemetry.linkActive && !root.telemetry.telemetryStale &&
+                                               !root.activeVehicle.armed
     readonly property bool _imuCalibrationReady: root._calibrationReady && root._hasCaps &&
                                                   root.capabilities.imuState === VEGACapabilityModel.Available
     readonly property bool _baroCalibrationReady: root._calibrationReady && root._hasCaps &&

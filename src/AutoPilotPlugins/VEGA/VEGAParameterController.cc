@@ -398,6 +398,11 @@ bool VEGAParameterController::applyParameter(const QString& name)
         return false;
     }
 
+    if (_vehicle->armed()) {
+        _setBanner(tr("Disarm before changing vehicle parameters."), BannerSeverity::Warning);
+        return false;
+    }
+
     if (_writeInProgress || paramMgr->pendingWrites()) {
         const QString blockingName = _pendingParamName.isEmpty() ? tr("another parameter") : _pendingParamName;
         _setBanner(tr("Write already in progress for %1. Wait for acknowledgement or timeout.").arg(blockingName),

@@ -835,6 +835,11 @@ void MockLink::_loadVegaParamBounds()
 
 bool MockLink::_validateVegaParamSet(const QString& paramName, qint32 value, QString& outRejectReason) const
 {
+    if (_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) {
+        outRejectReason = QStringLiteral("Disarm before changing parameters");
+        return false;
+    }
+
     if (paramName == QLatin1String("FRAME_CLASS")) {
         if (value != 1) {
             outRejectReason = QStringLiteral("Frame class rejected: only Quad (1) supported");
@@ -1164,12 +1169,8 @@ void MockLink::_sendSysStatus()
 
         constexpr uint32_t kImuMask = MAV_SYS_STATUS_SENSOR_3D_GYRO | MAV_SYS_STATUS_SENSOR_3D_ACCEL;
         constexpr uint32_t kBaroMask = MAV_SYS_STATUS_SENSOR_ABSOLUTE_PRESSURE;
-        constexpr uint32_t kMotorMask = MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS;
 
-        const bool motorEnabled =
-            _mapParamName2Value.value(MAV_COMP_ID_AUTOPILOT1).value(QStringLiteral("MOTOR_ENABLE")).toInt() != 0;
-
-        uint32_t present = kImuMask | kBaroMask | kMotorMask | MAV_SYS_STATUS_PREARM_CHECK;
+        uint32_t present = kImuMask | kBaroMask | MAV_SYS_STATUS_PREARM_CHECK;
         uint32_t enabled = kImuMask | kBaroMask;
         uint32_t health = 0;
 
@@ -1184,15 +1185,8 @@ void MockLink::_sendSysStatus()
             enabled |= MAV_SYS_STATUS_SENSOR_GPS;
             health |= MAV_SYS_STATUS_SENSOR_GPS;
         }
-        if (motorEnabled) {
-            enabled |= kMotorMask;
-            health |= kMotorMask;
-        }
+        // No actuator support or passing pre-arm check in the bench firmware.
         enabled |= MAV_SYS_STATUS_PREARM_CHECK;
-        if (state.imuHealthy && state.baroHealthy && motorEnabled &&
-            (state.sysHlthCode < 2) && (state.mavState != MAV_STATE_CRITICAL)) {
-            health |= MAV_SYS_STATUS_PREARM_CHECK;
-        }
 
         const uint16_t loadPermille = static_cast<uint16_t>(std::clamp(std::lround(state.cpuPct * 10.0f), 0L, 1000L));
 
@@ -2681,56 +2675,20 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
         }
 
         uint8_t commandResult = MAV_RESULT_UNSUPPORTED;
-        const bool motorEnabled =
-            _mapParamName2Value.value(MAV_COMP_ID_AUTOPILOT1).value(QStringLiteral("MOTOR_ENABLE")).toInt() != 0;
         switch (request.command) {
-            case MAV_CMD_COMPONENT_ARM_DISARM: {
-                if (!std::isfinite(request.param1) || request.param1 < 0.0f || request.param1 > 1.0f) {
-                    commandResult = MAV_RESULT_DENIED;
-                    break;
-                }
-                if (request.param1 < 0.5f) {
+            case MAV_CMD_COMPONENT_ARM_DISARM:
+                if (request.param1 == 0.0f && std::isfinite(request.param2) && request.param2 != 21196.0f) {
                     _mavBaseMode &= ~MAV_MODE_FLAG_SAFETY_ARMED;
                     QMutexLocker locker(&_vegaStateMutex);
                     _vegaState.mavState = MAV_STATE_STANDBY;
                     commandResult = MAV_RESULT_ACCEPTED;
-                    break;
-                }
-                VegaTelemetryState state;
-                {
-                    QMutexLocker locker(&_vegaStateMutex);
-                    state = _vegaState;
-                }
-                if (!motorEnabled || !state.imuHealthy || !state.baroHealthy ||
-                    state.sysHlthCode >= 2 || state.mavState == MAV_STATE_CRITICAL) {
+                } else {
                     commandResult = MAV_RESULT_DENIED;
-                    break;
                 }
-                _mavBaseMode |= MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | MAV_MODE_FLAG_SAFETY_ARMED;
-                _mavCustomMode = 0U; // Arming always begins in Stabilize.
-                {
-                    QMutexLocker locker(&_vegaStateMutex);
-                    _vegaState.mavState = MAV_STATE_ACTIVE;
-                }
-                commandResult = MAV_RESULT_ACCEPTED;
                 break;
-            }
-            case MAV_CMD_DO_SET_MODE: {
-                if (!std::isfinite(request.param1) || !std::isfinite(request.param2) ||
-                    request.param1 < 0.0f || request.param1 > 255.0f ||
-                    request.param2 < 0.0f || request.param2 >= 9.0f ||
-                    std::floor(request.param1) != request.param1 ||
-                    std::floor(request.param2) != request.param2 ||
-                    (static_cast<uint8_t>(request.param1) & MAV_MODE_FLAG_CUSTOM_MODE_ENABLED) == 0U) {
-                    commandResult = MAV_RESULT_UNSUPPORTED;
-                    break;
-                }
-                _mavBaseMode = (_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) |
-                               MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
-                _mavCustomMode = static_cast<uint32_t>(request.param2);
-                commandResult = MAV_RESULT_ACCEPTED;
+            case MAV_CMD_DO_SET_MODE:
+                commandResult = MAV_RESULT_UNSUPPORTED;
                 break;
-            }
             case MAV_CMD_DO_SET_HOME: {
                 VegaTelemetryState state;
                 {
@@ -2760,68 +2718,29 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
                 }
                 break;
             }
-            case MAV_CMD_PREFLIGHT_CALIBRATION:
+            case MAV_CMD_PREFLIGHT_CALIBRATION: {
+                QMutexLocker locker(&_vegaStateMutex);
+                const bool imu = request.param1 == 1.0f || request.param5 == 1.0f;
+                const bool baro = request.param3 == 1.0f;
                 if (_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) {
                     commandResult = MAV_RESULT_DENIED;
-                } else if ((request.param1 >= 0.5f) || (request.param3 >= 0.5f) || (request.param5 >= 0.5f)) {
-                    commandResult = MAV_RESULT_ACCEPTED;
-                } else {
+                } else if ((!imu && !baro) || request.param2 != 0.0f || request.param4 != 0.0f ||
+                           request.param6 != 0.0f || request.param7 != 0.0f) {
                     commandResult = MAV_RESULT_UNSUPPORTED;
-                }
-                break;
-            case MAV_CMD_DO_MOTOR_TEST:
-                commandResult = ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) || !motorEnabled)
-                                    ? MAV_RESULT_DENIED
-                                    : MAV_RESULT_ACCEPTED;
-                break;
-            case MAV_CMD_NAV_TAKEOFF:
-                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
-                    commandResult = MAV_RESULT_DENIED;
-                } else {
-                    _mavCustomMode = 5U;
-                    commandResult = MAV_RESULT_ACCEPTED;
-                }
-                break;
-            case MAV_CMD_NAV_LAND:
-                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
-                    commandResult = MAV_RESULT_DENIED;
-                } else {
-                    _mavCustomMode = 4U;
-                    commandResult = MAV_RESULT_ACCEPTED;
-                }
-                break;
-            case MAV_CMD_NAV_RETURN_TO_LAUNCH: {
-                VegaTelemetryState state;
-                {
-                    QMutexLocker locker(&_vegaStateMutex);
-                    state = _vegaState;
-                }
-                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U) {
-                    commandResult = MAV_RESULT_DENIED;
-                } else if (!state.homeValid && !state.gnssFixValid) {
+                } else if ((imu && !_vegaState.imuHealthy) || (baro && !_vegaState.baroHealthy)) {
                     commandResult = MAV_RESULT_TEMPORARILY_REJECTED;
                 } else {
-                    _mavCustomMode = 3U;
-                    QMutexLocker locker(&_vegaStateMutex);
-                    _vegaState.homeValid = true;
                     commandResult = MAV_RESULT_ACCEPTED;
                 }
                 break;
             }
-            case MAV_CMD_MISSION_START: {
-                VegaTelemetryState state;
-                {
-                    QMutexLocker locker(&_vegaStateMutex);
-                    state = _vegaState;
-                }
-                if ((_mavBaseMode & MAV_MODE_FLAG_SAFETY_ARMED) == 0U || state.missionCount == 0U) {
-                    commandResult = MAV_RESULT_DENIED;
-                } else {
-                    _mavCustomMode = 8U;
-                    commandResult = MAV_RESULT_ACCEPTED;
-                }
+            case MAV_CMD_DO_MOTOR_TEST:
+            case MAV_CMD_NAV_TAKEOFF:
+            case MAV_CMD_NAV_LAND:
+            case MAV_CMD_NAV_RETURN_TO_LAUNCH:
+            case MAV_CMD_MISSION_START:
+                commandResult = MAV_RESULT_DENIED;
                 break;
-            }
             case MAV_CMD_REQUEST_MESSAGE: {
                 const uint32_t requestedMessageId = static_cast<uint32_t>(request.param1);
                 {

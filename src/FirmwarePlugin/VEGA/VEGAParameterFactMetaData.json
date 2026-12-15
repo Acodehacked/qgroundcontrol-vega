@@ -1366,13 +1366,13 @@
       "type": "Int32",
       "group": "Flight Capabilities",
       "category": "Flight",
-      "default": 1,
-      "min": 1,
-      "max": 1,
+      "default": 0,
+      "min": 0,
+      "max": 0,
       "decimalPlaces": 0,
       "readOnly": true,
-      "shortDesc": "PWM output path available",
-      "longDesc": "Read-only capability flag; 1 means the firmware includes the PWM output path. MOTOR_ENABLE remains off by default."
+      "shortDesc": "PWM output unavailable",
+      "longDesc": "The bench firmware does not drive actuators."
     },
     {
       "name": "RC_PROTO_CAP",
@@ -1394,11 +1394,11 @@
       "category": "Flight",
       "default": 0,
       "min": 0,
-      "max": 1,
+      "max": 0,
       "decimalPlaces": 0,
-      "readOnly": false,
-      "shortDesc": "Enable PWM actuator output",
-      "longDesc": "RAM-only safety gate. Defaults to 0. Setting to 1 enables PWM outputs; keep disabled until the actuator wiring and bench checks are complete."
+      "readOnly": true,
+      "shortDesc": "Motor output locked",
+      "longDesc": "The bench firmware keeps motor output disabled and rejects writes."
     },
     {
       "name": "MOTOR_PWM_HZ",

@@ -33,8 +33,8 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("Arming and return-to-home are implemented")
-        message: qsTr("Arming requires valid IMU and attitude estimates, a valid barometer, healthy system state, completed calibration, and MOTOR_ENABLE=1. RTL requires a GNSS fix and home position. RC-loss, battery-loss, link-loss, and geofence actions are not implemented.")
+        title: qsTr("Bench restrictions")
+        message: qsTr("Arming, return-to-home and motor output are disabled. RC, battery and link loss recovery and geofence enforcement remain unavailable.")
     }
 
     GridLayout {
@@ -48,7 +48,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSafety
             Layout.alignment: Qt.AlignTop
             title: qsTr("General Failsafe")
-            subtitle: qsTr("No firmware failsafe triggers implemented")
+            subtitle: qsTr("No verified in-flight recovery actions")
 
             RowLayout {
                 Layout.fillWidth: true
@@ -194,7 +194,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSafety
             Layout.alignment: Qt.AlignTop
             title: qsTr("Return to Launch")
-            subtitle: qsTr("RTL is available with GNSS and a valid home position")
+            subtitle: qsTr("Return-to-home is disabled during bench tests.")
 
             RowLayout {
                 Layout.fillWidth: true
@@ -242,7 +242,7 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColSafety
             Layout.alignment: Qt.AlignTop
             title: qsTr("Arming Checks")
-            subtitle: qsTr("Arming is gated by firmware pre-arm checks")
+            subtitle: qsTr("Arming is locked during bench testing")
 
             QGCCheckBox {
                 Layout.fillWidth: true

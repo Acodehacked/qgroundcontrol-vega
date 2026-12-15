@@ -745,7 +745,7 @@ void VEGACapabilityModel::_evaluate()
         _motorOutputState = CapabilityState::Available;
         const bool motorOutputsEnabled = (enabledBits & MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS) != 0U;
         _motorOutputDetail = motorOutputsEnabled
-                                 ? tr("PWM output path enabled; arming still requires passing pre-arm checks")
+                                 ? tr("Firmware reports PWM enabled. Disconnect actuators for bench work.")
                                  : tr("PWM output path available; MOTOR_ENABLE is currently disabled");
     } else {
         _motorOutputState = CapabilityState::Unsupported;
@@ -766,7 +766,7 @@ void VEGACapabilityModel::_evaluate()
         }
     } else {
         _armingState = CapabilityState::Unsupported;
-        _armingDetail = tr("Arming is not supported by the connected firmware");
+        _armingDetail = tr("Arming is disabled in this bench build");
     }
 
     const QString hbStatusLabel =
@@ -801,10 +801,10 @@ void VEGACapabilityModel::_evaluate()
     } else if (_vehicle->capabilityBits() &
                (MAV_PROTOCOL_CAPABILITY_MISSION_INT | MAV_PROTOCOL_CAPABILITY_MISSION_FLOAT)) {
         _missionState = CapabilityState::Supported;
-        _missionDetail = tr("Mission upload/execution advertised in AUTOPILOT_VERSION");
+        _missionDetail = tr("Mission transfer is available in RAM. Flight execution is disabled.");
     } else {
         _missionState = CapabilityState::Unsupported;
-        _missionDetail = tr("Mission protocol execution is not supported (MISSION_REQUEST_LIST returns count 0)");
+        _missionDetail = tr("Mission transfer is unavailable.");
     }
 
     // 11. Tuning

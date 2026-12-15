@@ -20,8 +20,8 @@ VEGAPageShell {
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("PWM output is available behind a safety gate")
-        message: qsTr("MOTOR_ENABLE defaults to 0. Arming and motor tests are rejected until the output path is enabled and pre-arm checks pass. Do not enable motor output until the ESC wiring, motor order, frame, and disarm behaviour have been bench-verified.")
+        title: qsTr("Motor output is disabled")
+        message: qsTr("The bench firmware locks MOTOR_ENABLE at zero. Keep actuators disconnected.")
     }
 
     VEGACard {
@@ -39,7 +39,7 @@ VEGAPageShell {
 
         VEGAKeyValueRow {
             label: qsTr("Motor Test Command")
-            detail: qsTr("MAV_CMD_DO_MOTOR_TEST is accepted only while disarmed and MOTOR_ENABLE is set; no motor test is started from this status page")
+            detail: qsTr("The bench firmware rejects motor test commands.")
             showStatus: true
             statusState: root._hasCaps ? root.capabilities.motorOutputState : VEGACapabilityModel.Unknown
             showDivider: false

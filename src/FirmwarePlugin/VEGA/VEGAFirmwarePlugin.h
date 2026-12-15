@@ -46,7 +46,7 @@ public:
     void adjustOutgoingMavlinkMessageThreadSafe(Vehicle* vehicle, LinkInterface* outgoingLink,
                                                 mavlink_message_t* message) override;
 
-    bool MAV_CMD_DO_SET_MODE_is_supported() const override { return true; }
+    bool MAV_CMD_DO_SET_MODE_is_supported() const override { return false; }
 
     bool supportsArming(const Vehicle* vehicle) const override;
     bool supportsSetHome(const Vehicle* vehicle) const override;

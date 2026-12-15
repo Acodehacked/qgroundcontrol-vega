@@ -110,7 +110,7 @@ VEGAPageShell {
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
         title: qsTr("RAM-only configuration")
-        message: qsTr("Arming, mode selection, PWM output, and mission operations are implemented. MOTOR_ENABLE defaults to 0, and settings reset after reboot because non-volatile parameter storage is not implemented.")
+        message: qsTr("This bench build disables arming, mode selection and PWM. Parameter changes and missions are lost on reboot.")
     }
 
     GridLayout {
@@ -307,9 +307,13 @@ VEGAPageShell {
             VEGAKeyValueRow {
                 objectName: "vegaSummary_modeRow"
                 label: qsTr("Reported mode / arm state")
-                value: root._hasCaps && root.capabilities.currentFlightModeLabel !== ""
-                           ? qsTr("%1 · Disarmed").arg(root.capabilities.currentFlightModeLabel)
-                           : qsTr("PreFlight · Disarmed")
+                value: {
+                    if (!root._hasTelemetry || !root.telemetry.linkActive || root.telemetry.telemetryStale) {
+                        return qsTr("Unavailable")
+                    }
+                    const state = root.telemetry.armed ? qsTr("Armed") : qsTr("Disarmed")
+                    return qsTr("%1 · %2").arg(root.telemetry.flightModeLabel).arg(state)
+                }
                 labelColumnWidth: root._summaryLabelWidth
                 showDivider: false
             }
@@ -396,7 +400,7 @@ VEGAPageShell {
             Layout.fillWidth: true
             Layout.columnSpan: root._twoColSummary ? 2 : 1
             title: qsTr("Firmware Actions")
-            subtitle: qsTr("Use QGC vehicle controls for arming, mode selection, and mission upload")
+            subtitle: qsTr("Mission transfer and configuration use RAM only.")
 
             Flow {
                 Layout.fillWidth: true
@@ -410,7 +414,7 @@ VEGAPageShell {
 
             QGCLabel {
                 Layout.fillWidth: true
-                text: qsTr("Arming remains subject to firmware pre-arm checks. Parameter saving is unavailable because settings are RAM-only.")
+                text: qsTr("Parameter changes are lost when you reset the board.")
                 color: VEGATheme.textSecondary
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap
