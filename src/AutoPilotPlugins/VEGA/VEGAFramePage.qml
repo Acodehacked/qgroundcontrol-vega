@@ -50,7 +50,7 @@ VEGAPageShell {
         objectName: "vegaFrame_ramBanner"
         Layout.fillWidth: true
         title: qsTr("RAM-only frame configuration")
-        message: qsTr("VEGA ARIES accepts Quad (1) with Plus (0) or X (1). Settings reset on reboot. PWM output is implemented but remains disabled by default with MOTOR_ENABLE=0.")
+        message: qsTr("VEGA ARIES accepts Quad (1) with Plus (0) or X (1). Settings reset on reboot. ESC output is off until MOTOR_ENABLE is set to 1 on the Motors page.")
     }
 
     GridLayout {
@@ -416,7 +416,7 @@ VEGAPageShell {
             }
 
             QGCLabel {
-                text: qsTr("Motor outputs and PREFLIGHT_STORAGE are not wired in firmware.")
+                text: qsTr("Test motors from the Motors page. Saving to flash is not supported.")
                 color: VEGATheme.muted
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.WordWrap

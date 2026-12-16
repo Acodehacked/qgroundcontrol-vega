@@ -1282,44 +1282,44 @@
     {
       "name": "MIX_IDLE_US",
       "type": "Int32",
-      "group": "Inactive Mixer",
+      "group": "Actuator Output",
       "category": "Flight",
       "default": 1000,
       "min": 900,
       "max": 1200,
       "decimalPlaces": 0,
       "units": "us",
-      "readOnly": true,
-      "shortDesc": "Mixer idle pulse width (inactive)",
-      "longDesc": "RAM parameter only. The current firmware has no operational PWM or motor-output path; shown read-only."
+      "readOnly": false,
+      "shortDesc": "ESC idle pulse width",
+      "longDesc": "RAM-only ESC pulse width in microseconds."
     },
     {
       "name": "MIX_MIN_US",
       "type": "Int32",
-      "group": "Inactive Mixer",
+      "group": "Actuator Output",
       "category": "Flight",
       "default": 1100,
       "min": 1000,
       "max": 1400,
       "decimalPlaces": 0,
       "units": "us",
-      "readOnly": true,
-      "shortDesc": "Mixer minimum pulse width (inactive)",
-      "longDesc": "RAM parameter only. The current firmware has no operational PWM or motor-output path; shown read-only."
+      "readOnly": false,
+      "shortDesc": "ESC minimum pulse width",
+      "longDesc": "RAM-only ESC pulse width in microseconds."
     },
     {
       "name": "MIX_MAX_US",
       "type": "Int32",
-      "group": "Inactive Mixer",
+      "group": "Actuator Output",
       "category": "Flight",
       "default": 1900,
       "min": 1500,
       "max": 2100,
       "decimalPlaces": 0,
       "units": "us",
-      "readOnly": true,
-      "shortDesc": "Mixer maximum pulse width (inactive)",
-      "longDesc": "RAM parameter only. The current firmware has no operational PWM or motor-output path; shown read-only."
+      "readOnly": false,
+      "shortDesc": "ESC maximum pulse width",
+      "longDesc": "RAM-only ESC pulse width in microseconds."
     },
     {
       "name": "MAV_SYS_ID",
@@ -1366,13 +1366,13 @@
       "type": "Int32",
       "group": "Flight Capabilities",
       "category": "Flight",
-      "default": 0,
+      "default": 1,
       "min": 0,
-      "max": 0,
+      "max": 1,
       "decimalPlaces": 0,
       "readOnly": true,
-      "shortDesc": "PWM output unavailable",
-      "longDesc": "The bench firmware does not drive actuators."
+      "shortDesc": "PWM output available",
+      "longDesc": "1 when the firmware can drive the four ESC signal pins."
     },
     {
       "name": "RC_PROTO_CAP",
@@ -1394,11 +1394,15 @@
       "category": "Flight",
       "default": 0,
       "min": 0,
-      "max": 0,
+      "max": 1,
       "decimalPlaces": 0,
-      "readOnly": true,
-      "shortDesc": "Motor output locked",
-      "longDesc": "The bench firmware keeps motor output disabled and rejects writes."
+      "readOnly": false,
+      "shortDesc": "ESC signal output",
+      "longDesc": "On sends the idle pulse to the four ESC pins and allows motor tests. Always off after a reset. Remove propellers first.",
+      "values": [
+        { "value": 0, "description": "Off" },
+        { "value": 1, "description": "On" }
+      ]
     },
     {
       "name": "MOTOR_PWM_HZ",
@@ -1425,7 +1429,85 @@
       "decimalPlaces": 0,
       "readOnly": false,
       "shortDesc": "Motor output channel map",
-      "longDesc": "RAM-only packed four-nibble map for the four motor PWM channels."
+      "longDesc": "RAM-only PWM channel per motor: M1 + 16*M2 + 256*M3 + 4096*M4. Each is 0 to 7 and all must differ. 12816 is PWM0, PWM1, PWM2, PWM3."
+    },
+    {
+      "name": "RC_MAP_ROLL",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 1,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Roll channel",
+      "longDesc": "RAM-only receiver channel used for roll. 0 means not assigned."
+    },
+    {
+      "name": "RC_MAP_PITCH",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 2,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Pitch channel",
+      "longDesc": "RAM-only receiver channel used for pitch. 0 means not assigned."
+    },
+    {
+      "name": "RC_MAP_THROTTLE",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 3,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Throttle channel",
+      "longDesc": "RAM-only receiver channel used for throttle. 0 means not assigned."
+    },
+    {
+      "name": "RC_MAP_YAW",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 4,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Yaw channel",
+      "longDesc": "RAM-only receiver channel used for yaw. 0 means not assigned."
+    },
+    {
+      "name": "RC_MAP_ARM",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 0,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Arm switch channel",
+      "longDesc": "RAM-only receiver channel used for arm switch. 0 means not assigned."
+    },
+    {
+      "name": "RC_MAP_MODE",
+      "type": "Int32",
+      "group": "RC Channel Map",
+      "category": "Flight",
+      "default": 0,
+      "min": 0,
+      "max": 16,
+      "decimalPlaces": 0,
+      "readOnly": false,
+      "shortDesc": "Mode switch channel",
+      "longDesc": "RAM-only receiver channel used for mode switch. 0 means not assigned."
     }
   ]
 }
