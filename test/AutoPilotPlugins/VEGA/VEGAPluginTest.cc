@@ -104,8 +104,8 @@ constexpr std::array<FirmwareParamTruth, 108> kFirmwareParamTruth = {{
     {33, "MAVLINK_BAUD", 115200, 115200, 115200, true},
     {34, "RC_UART", 2, 2, 2, true},
     {35, "RC_BAUD", 57600, 57600, 57600, true},
-    {36, "RC_ENABLE", 0, 0, 0, true},
-    {37, "GNSS_UART", 1, 1, 1, true},
+    {36, "RC_ENABLE", 0, 0, 1, true},
+    {37, "GNSS_UART", 1, -1, 1, true},
     {38, "GNSS_BAUD", 9600, 9600, 9600, true},
     {39, "I2C_BUS", 1, 1, 1, true},
     {40, "I2C_HZ", 100000, 100000, 100000, true},
@@ -172,7 +172,7 @@ constexpr std::array<FirmwareParamTruth, 108> kFirmwareParamTruth = {{
     {101, "MAV_COMP_ID", 1, 1, 1, true},
     {102, "MAV_MAX_PAYLOAD", 64, 64, 64, true},
     {103, "PWM_OPERATIONAL", 0, 0, 0, true},
-    {104, "RC_PROTO_CAP", 0, 0, 0, true},
+    {104, "RC_PROTO_CAP", 0, 0, 2, true},
     {105, "MOTOR_ENABLE", 0, 0, 0, true},
     {106, "MOTOR_PWM_HZ", 50, 50, 400, false},
     {107, "MOTOR_MAP", 12816, 0, 30583, false},
@@ -792,6 +792,26 @@ void VEGAPluginTest::_testVegaTelemetryAndBatteryFromSysStatus()
     QVERIFY(!telemetry->rcRssiAvailable());
     QCOMPARE(caps->rcState(), VEGACapabilityModel::CapabilityState::Unsupported);
     QCOMPARE(caps->rcChannelCount(), 0);
+
+    mavlink_rc_channels_t rc{};
+    rc.chancount = 16;
+    rc.chan1_raw = 1000;
+    rc.chan2_raw = rc.chan3_raw = rc.chan4_raw = rc.chan5_raw = rc.chan6_raw = 1500;
+    rc.chan7_raw = rc.chan8_raw = rc.chan9_raw = rc.chan10_raw = rc.chan11_raw = 1500;
+    rc.chan12_raw = rc.chan13_raw = rc.chan14_raw = rc.chan15_raw = 1500;
+    rc.chan16_raw = 2000;
+    rc.chan17_raw = rc.chan18_raw = UINT16_MAX;
+    rc.rssi = 255;
+    mavlink_message_t sample{};
+    mavlink_msg_rc_channels_encode(_vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &sample, &rc);
+    _vehicle->mavlinkMessageReceived(sample);
+    QCOMPARE(telemetry->rcChannels().size(), 16);
+    QCOMPARE(telemetry->rcChannels().first().toInt(), 1000);
+    QCOMPARE(telemetry->rcChannels().last().toInt(), 2000);
+    rc.chancount = 0;
+    mavlink_msg_rc_channels_encode(_vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &sample, &rc);
+    _vehicle->mavlinkMessageReceived(sample);
+    QVERIFY(telemetry->rcChannels().isEmpty());
 
     // Inject credible SYS_STATUS battery voltage (11.85 V) + PWR_RIP + attitude + baro + GNSS + sys_health
     _mockLink->setVegaBatteryVoltageMv(11850);

@@ -540,6 +540,10 @@ void VEGATelemetryModel::_resetLiveTelemetry()
     changed |= setTelemetryBool(_powerRippleValid, false);
     changed |= setTelemetryDouble(_powerRippleMv, 0.0);
 
+    _rcTimer.invalidate();
+    _sbusTimer.invalidate();
+    _rcChannels.clear();
+    changed |= setTelemetryInt(_sbusState, -1);
     changed |= setTelemetryBool(_rcTelemetryValid, false);
     changed |= setTelemetryInt(_rcRawCount, 0);
     changed |= setTelemetryInt(_rcRssiRaw, 255);
@@ -888,8 +892,27 @@ bool VEGATelemetryModel::_handleRcChannels(const mavlink_message_t& message)
     mavlink_msg_rc_channels_decode(&message, &rc);
 
     bool changed = false;
+    _rcTimer.start();
+    const uint16_t values[] = {
+        rc.chan1_raw, rc.chan2_raw, rc.chan3_raw, rc.chan4_raw,
+        rc.chan5_raw, rc.chan6_raw, rc.chan7_raw, rc.chan8_raw,
+        rc.chan9_raw, rc.chan10_raw, rc.chan11_raw, rc.chan12_raw,
+        rc.chan13_raw, rc.chan14_raw, rc.chan15_raw, rc.chan16_raw,
+    };
+    QVariantList next;
+    for (int i = 0; i < 16 && i < rc.chancount; ++i) {
+        if (values[i] == UINT16_MAX || values[i] == 0) {
+            next.clear();
+            break;
+        }
+        next.append(static_cast<int>(values[i]));
+    }
+    if (_rcChannels != next) {
+        _rcChannels = next;
+        changed = true;
+    }
     changed |= setTelemetryBool(_rcTelemetryValid, true);
-    changed |= setTelemetryInt(_rcRawCount, static_cast<int>(rc.chancount));
+    changed |= setTelemetryInt(_rcRawCount, static_cast<int>(next.size()));
     changed |= setTelemetryInt(_rcRssiRaw, static_cast<int>(rc.rssi));
     return changed;
 }
@@ -932,6 +955,13 @@ bool VEGATelemetryModel::_handleNamedValueFloat(const mavlink_message_t& message
     const double val = static_cast<double>(nvf.value);
     bool changed = false;
 
+    if (name == QLatin1String("SBUS_STATE")) {
+        if (val < 0.0 || val > 7.0 || std::trunc(val) != val) {
+            return false;
+        }
+        _sbusTimer.start();
+        return setTelemetryInt(_sbusState, static_cast<int>(val));
+    }
     if (name == QLatin1String("SYS_HLTH")) {
         const int code = static_cast<int>(std::lround(val));
         changed |= setTelemetryBool(_healthMetricsValid, true);
@@ -1176,7 +1206,20 @@ void VEGATelemetryModel::_onStaleWatchdogTimeout()
     }
 
     const bool nowStale = (_lastTelemetryTimer.elapsed() >= _staleTimeoutMs);
-    if (setTelemetryBool(_telemetryStale, nowStale)) {
+    bool changed = setTelemetryBool(_telemetryStale, nowStale);
+    // Other MAVLink streams can remain live while RC samples stop.
+    if (nowStale || (_rcTimer.isValid() && _rcTimer.elapsed() >= 500)) {
+        _rcTimer.invalidate();
+        _rcChannels.clear();
+        changed |= setTelemetryBool(_rcTelemetryValid, false);
+        changed |= setTelemetryInt(_rcRawCount, 0);
+        changed |= setTelemetryInt(_rcRssiRaw, 255);
+    }
+    if (nowStale || (_sbusTimer.isValid() && _sbusTimer.elapsed() >= 500)) {
+        _sbusTimer.invalidate();
+        changed |= setTelemetryInt(_sbusState, -1);
+    }
+    if (changed) {
         emit telemetryChanged();
     }
 }

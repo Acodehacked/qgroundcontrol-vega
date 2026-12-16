@@ -27,16 +27,29 @@ VEGAPageShell {
     readonly property var _rcEnableEntry: root._controller ? root._controller.entryForName("RC_ENABLE") : null
     readonly property bool _twoColRadio: root.width >= VEGATheme.twoColBreakpoint
 
+    readonly property var _sbusPort: root._controller ? root._controller.entryForName("RC_PROTO_CAP") : null
+    readonly property int _port: root._sbusPort && root._sbusPort.presentOnVehicle
+                                 ? Number(root._sbusPort.confirmedDisplayValue) : -1
+    readonly property int _state: root._hasTelemetry ? root.telemetry.sbusState : -1
+    readonly property bool _fresh: root._hasTelemetry && root.telemetry.linkActive
+                                    && !root.telemetry.telemetryStale && root.telemetry.rcTelemetryValid
+    readonly property bool _active: root._fresh && root.telemetry.rcRawCount > 0
+                                     && (root._state === 1 || (root._port <= 0 && root._state < 0))
+    readonly property var _stateLabels: [
+        qsTr("Waiting for receiver"), qsTr("Receiving"), qsTr("Frame lost"), qsTr("Receiver failsafe"),
+        qsTr("Stale signal"), qsTr("Invalid frame"), qsTr("UART error"), qsTr("Checking signal")
+    ]
+
     VEGAPageHeader {
         Layout.fillWidth: true
         title: qsTr("Radio")
-        description: qsTr("RC input, channel monitor and UART2 allocation.")
+        description: qsTr("SBUS receiver monitor and radio telemetry")
     }
 
     VEGAPhaseNoticeBanner {
         Layout.fillWidth: true
-        title: qsTr("RC receiver input is not implemented")
-        message: qsTr("The firmware does not parse SBUS, CRSF or PPM and does not consume RC_CHANNELS_OVERRIDE or MANUAL_CONTROL. UART2 is configured as a secondary MAVLink telemetry endpoint.")
+        title: qsTr("Bench monitoring only")
+        message: qsTr("Receiver data is for inspection. Pilot control, arming and motor output remain disabled.")
     }
 
     GridLayout {
@@ -49,59 +62,41 @@ VEGAPageShell {
             Layout.fillWidth: true
             Layout.fillHeight: root._twoColRadio
             Layout.alignment: Qt.AlignTop
-            title: qsTr("Attitude Control")
-            subtitle: qsTr("Read-only reference (no RC input path exists in firmware)")
+            title: qsTr("Receiver input")
+            subtitle: qsTr("Firmware port assignment")
 
-            Repeater {
-                model: [ qsTr("Roll"), qsTr("Pitch"), qsTr("Yaw"), qsTr("Throttle") ]
+            VEGAKeyValueRow {
+                label: qsTr("SBUS input")
+                value: root._port > 0 ? qsTr("UART%1 RX").arg(root._port)
+                                       : (root._port === 0 ? qsTr("Disabled") : qsTr("Waiting for parameters"))
+            }
 
-                RowLayout {
-                    required property string modelData
-                    Layout.fillWidth: true
-                    spacing: VEGATheme.controlGap
+            VEGAKeyValueRow {
+                label: qsTr("Serial format")
+                value: root._port > 0 ? qsTr("100000 baud, 8E2") : qsTr("Unavailable")
+            }
 
-                    QGCLabel {
-                        Layout.preferredWidth: VEGATheme.formLabelWidth * 0.55
-                        text: modelData
-                        color: VEGATheme.textSecondary
-                        font.pointSize: ScreenTools.defaultFontPointSize
+            VEGAKeyValueRow {
+                label: qsTr("Receiver state")
+                valueObjectName: "vegaRadio_sbusStatus"
+                value: {
+                    if (!root._fresh) {
+                        return qsTr("No fresh data")
                     }
-
-                    QGCSlider {
-                        Layout.fillWidth: true
-                        from: 1000
-                        to: 2000
-                        value: 1500
-                        enabled: false
+                    if (root._state === 1 && !root._active) {
+                        return qsTr("Waiting for channels")
                     }
-
-                    QGCLabel {
-                        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 9
-                        text: qsTr("Unavailable")
-                        color: VEGATheme.muted
-                        font.pointSize: ScreenTools.smallFontPointSize
-                        horizontalAlignment: Text.AlignRight
-                    }
+                    return root._state >= 0 ? root._stateLabels[root._state] : qsTr("Unavailable")
                 }
             }
 
-            RowLayout {
+            QGCLabel {
                 Layout.fillWidth: true
-                spacing: VEGATheme.controlGap
-
-                QGCLabel {
-                    Layout.preferredWidth: VEGATheme.formLabelWidth * 0.55
-                    text: qsTr("Mode")
-                    color: VEGATheme.textSecondary
-                    font.pointSize: ScreenTools.defaultFontPointSize
-                }
-
-                QGCComboBox {
-                    Layout.fillWidth: true
-                    enabled: false
-                    model: [ qsTr("Selectable modes unsupported") ]
-                    currentIndex: 0
-                }
+                wrapMode: Text.WordWrap
+                color: VEGATheme.textSecondary
+                text: root._port === 1
+                      ? qsTr("UART1 is assigned to SBUS. This build has no serial GPS input.")
+                      : qsTr("Channels show pulse equivalents in microseconds. Axis mapping is unverified.")
             }
         }
 
@@ -110,11 +105,11 @@ VEGAPageShell {
             Layout.fillHeight: root._twoColRadio
             Layout.alignment: Qt.AlignTop
             title: qsTr("Channel Monitor")
-            subtitle: qsTr("RC_CHANNELS / RC_CHANNELS_RAW readback")
+            subtitle: qsTr("Channel values in microseconds")
 
             VEGAKeyValueRow {
                 label: qsTr("RC receiver")
-                value: root._hasTelemetry && root.telemetry.rcTelemetryValid
+                value: root._active
                            ? qsTr("%1 channels").arg(root.telemetry.rcRawCount)
                            : qsTr("Unavailable")
                 labelColumnWidth: Math.round(ScreenTools.defaultFontPixelWidth * 18)
@@ -124,15 +119,7 @@ VEGAPageShell {
             VEGAKeyValueRow {
                 label: qsTr("Active channels")
                 valueObjectName: "vegaRadio_channelCountValue"
-                value: {
-                    if (root._hasTelemetry && root.telemetry.rcTelemetryValid) {
-                        return String(root.telemetry.rcRawCount)
-                    }
-                    if (root._hasCaps) {
-                        return String(root.capabilities.rcChannelCount)
-                    }
-                    return qsTr("Unavailable")
-                }
+                value: root._fresh ? String(root._active ? root.telemetry.rcRawCount : 0) : qsTr("Unavailable")
                 labelColumnWidth: Math.round(ScreenTools.defaultFontPixelWidth * 18)
                 showDivider: true
             }
@@ -160,16 +147,19 @@ VEGAPageShell {
                 spacing: ScreenTools.defaultFontPixelHeight * 0.22
 
                 Repeater {
-                    model: 8
+                    model: 16
 
                     RowLayout {
+                        id: channelRow
                         required property int index
+                        readonly property int pulse: root._active && index < root.telemetry.rcChannels.length
+                                                     ? root.telemetry.rcChannels[index] : -1
                         Layout.fillWidth: true
                         spacing: ScreenTools.defaultFontPixelWidth * 0.6
 
                         QGCLabel {
                             Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 4.5
-                            text: qsTr("CH%1").arg(index + 1)
+                            text: qsTr("CH%1").arg(channelRow.index + 1)
                             color: VEGATheme.textSecondary
                             font.pointSize: ScreenTools.smallFontPointSize
                         }
@@ -181,11 +171,18 @@ VEGAPageShell {
                             border.width: 1
                             border.color: VEGATheme.borderDivider
                             radius: 1
+
+                            Rectangle {
+                                height: parent.height
+                                width: parent.width * Math.max(0, Math.min(1, (channelRow.pulse - 1000) / 1000))
+                                color: VEGATheme.accent
+                            }
                         }
 
                         QGCLabel {
                             Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 4
-                            text: "--"
+                            objectName: "vegaRadio_channel_" + (channelRow.index + 1)
+                            text: channelRow.pulse > 0 ? String(channelRow.pulse) : "--"
                             color: VEGATheme.muted
                             font.pointSize: ScreenTools.smallFontPointSize
                             horizontalAlignment: Text.AlignRight
@@ -198,7 +195,7 @@ VEGAPageShell {
 
     VEGACard {
         Layout.fillWidth: true
-        title: qsTr("UART2 Allocation (Read-Only)")
+        title: qsTr("Radio telemetry")
         subtitle: root._hasCaps
                       ? root.capabilities.rcTelemetryPortDetail
                       : qsTr("RC_UART, RC_BAUD and RC_ENABLE describe the secondary MAVLink port")
@@ -274,7 +271,7 @@ VEGAPageShell {
     VEGACard {
         Layout.fillWidth: true
         title: qsTr("RC Calibration")
-        subtitle: qsTr("Calibration and channel mapping remain disabled cleanly")
+        subtitle: qsTr("Read-only bench profile")
 
         Flow {
             Layout.fillWidth: true
@@ -299,7 +296,7 @@ VEGAPageShell {
 
         QGCLabel {
             Layout.fillWidth: true
-            text: qsTr("Calibration and channel mapping are unavailable until the firmware implements an RC input path.")
+            text: qsTr("Check channel movement and signal loss before assigning pilot controls.")
             color: VEGATheme.muted
             font.pointSize: ScreenTools.smallFontPointSize
             wrapMode: Text.WordWrap

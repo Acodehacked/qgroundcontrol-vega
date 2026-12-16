@@ -27,7 +27,8 @@ bool isWatchedVegaParam(const QString& name)
     return name == QLatin1String("FRAME_CLASS") || name == QLatin1String("FRAME_TYPE") ||
            name == QLatin1String("MAG_SUPPORTED") || name == QLatin1String("CAL_VOLATILE") ||
            name == QLatin1String("CAL_SCHEMA") || name == QLatin1String("RC_ENABLE") ||
-           name == QLatin1String("RC_UART") || name == QLatin1String("RC_BAUD");
+           name == QLatin1String("RC_UART") || name == QLatin1String("RC_BAUD") ||
+           name == QLatin1String("RC_PROTO_CAP");
 }
 
 QString gnssFixTypeToString(int fixType)
@@ -173,6 +174,7 @@ void VEGACapabilityModel::_connectVehicleSignals()
         _connectWatchedParameter(QStringLiteral("CAL_VOLATILE"));
         _connectWatchedParameter(QStringLiteral("CAL_SCHEMA"));
         _connectWatchedParameter(QStringLiteral("RC_ENABLE"));
+        _connectWatchedParameter(QStringLiteral("RC_PROTO_CAP"));
         _connectWatchedParameter(QStringLiteral("RC_UART"));
         _connectWatchedParameter(QStringLiteral("RC_BAUD"));
     }
@@ -203,6 +205,7 @@ void VEGACapabilityModel::_onParametersReadyChanged(bool ready)
     _connectWatchedParameter(QStringLiteral("CAL_VOLATILE"));
     _connectWatchedParameter(QStringLiteral("CAL_SCHEMA"));
     _connectWatchedParameter(QStringLiteral("RC_ENABLE"));
+    _connectWatchedParameter(QStringLiteral("RC_PROTO_CAP"));
     _connectWatchedParameter(QStringLiteral("RC_UART"));
     _connectWatchedParameter(QStringLiteral("RC_BAUD"));
     _evaluate();
@@ -228,6 +231,7 @@ void VEGACapabilityModel::_onLinkStateChanged()
         _sysHlthValid = false;
         _sysHlthCode = -1;
         _rcChannelsReceived = false;
+        _lastRcChannelCount = 0;
     }
 
     _evaluate();
@@ -704,13 +708,17 @@ void VEGACapabilityModel::_evaluate()
     }
 
     // 6. RC Input & Secondary MAVLink UART Port Clarity
+    const int sbusPort = _readWatchedParamInt(QStringLiteral("RC_PROTO_CAP"));
     _rcChannelCount = _lastRcChannelCount;
     if (_rcChannelCount > 0) {
         _rcState = CapabilityState::Connected;
         _rcDetail = tr("%1 RC channels active").arg(_rcChannelCount);
+    } else if (sbusPort == 1 || sbusPort == 2) {
+        _rcState = CapabilityState::NotDetected;
+        _rcDetail = tr("SBUS on UART%1 is waiting for valid receiver frames").arg(sbusPort);
     } else if (_rcChannelsReceived || identityConfirmed) {
         _rcState = CapabilityState::Unsupported;
-        _rcDetail = tr("RC receiver input is not implemented in current VEGA ARIES firmware (0 active channels)");
+        _rcDetail = tr("Receiver monitoring is disabled in this firmware profile");
     } else {
         _rcState = CapabilityState::Unknown;
         _rcDetail = tr("Awaiting RC_CHANNELS telemetry");
@@ -720,11 +728,9 @@ void VEGACapabilityModel::_evaluate()
     const int rcBaud = _readWatchedParamInt(QStringLiteral("RC_BAUD"));
     const int rcEnable = _readWatchedParamInt(QStringLiteral("RC_ENABLE"));
     if ((rcUart >= 0) && (rcBaud > 0) && (rcEnable >= 0)) {
-        _rcTelemetryPortDetail = tr("RC_UART=%1, RC_BAUD=%2, RC_ENABLE=%3 configures UART%1 as a secondary MAVLink "
-                                    "telemetry endpoint, not an RC receiver input")
-                                     .arg(rcUart)
-                                     .arg(rcBaud)
-                                     .arg(rcEnable);
+        _rcTelemetryPortDetail = rcEnable
+            ? tr("MAVLink telemetry enabled on UART%1 at %2 baud").arg(rcUart).arg(rcBaud)
+            : tr("Secondary MAVLink telemetry disabled on UART%1").arg(rcUart);
     } else {
         _rcTelemetryPortDetail = tr("Awaiting RC_UART, RC_BAUD, and RC_ENABLE parameters (secondary MAVLink port)");
     }

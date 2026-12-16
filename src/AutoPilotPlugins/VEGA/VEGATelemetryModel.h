@@ -109,6 +109,8 @@ class VEGATelemetryModel : public QObject
 
     // RC & Servo (RC_CHANNELS 65 + SERVO_OUTPUT_RAW 36)
     Q_PROPERTY(bool rcTelemetryValid READ rcTelemetryValid NOTIFY telemetryChanged)
+    Q_PROPERTY(QVariantList rcChannels READ rcChannels NOTIFY telemetryChanged)
+    Q_PROPERTY(int sbusState READ sbusState NOTIFY telemetryChanged)
     Q_PROPERTY(int rcRawCount READ rcRawCount NOTIFY telemetryChanged)
     Q_PROPERTY(int rcRssiRaw READ rcRssiRaw NOTIFY telemetryChanged)
     Q_PROPERTY(bool rcRssiAvailable READ rcRssiAvailable NOTIFY telemetryChanged)
@@ -320,6 +322,10 @@ public:
     [[nodiscard]] QString powerHealthDetail() const { return _powerHealthDetail; }
 
     [[nodiscard]] bool rcTelemetryValid() const { return _rcTelemetryValid; }
+
+    [[nodiscard]] QVariantList rcChannels() const { return _rcChannels; }
+
+    [[nodiscard]] int sbusState() const { return _sbusState; }
 
     [[nodiscard]] int rcRawCount() const { return _rcRawCount; }
 
@@ -533,6 +539,10 @@ private:
     QString _powerHealthDetail = QStringLiteral("Awaiting SYS_STATUS power telemetry");
 
     // RC & Servo
+    QElapsedTimer _rcTimer;
+    QElapsedTimer _sbusTimer;
+    QVariantList _rcChannels;
+    int _sbusState = -1;
     bool _rcTelemetryValid = false;
     int _rcRawCount = 0;
     int _rcRssiRaw = 255;
