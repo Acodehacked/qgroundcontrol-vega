@@ -751,7 +751,7 @@ void VEGACapabilityModel::_evaluate()
         _motorOutputState = CapabilityState::Available;
         const bool motorOutputsEnabled = (enabledBits & MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS) != 0U;
         _motorOutputDetail = motorOutputsEnabled
-                                 ? tr("Firmware reports PWM enabled. Disconnect actuators for bench work.")
+                                 ? tr("ESC signal is on. Keep propellers off.")
                                  : tr("PWM output path available; MOTOR_ENABLE is currently disabled");
     } else {
         _motorOutputState = CapabilityState::Unsupported;

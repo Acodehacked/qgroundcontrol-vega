@@ -67,7 +67,7 @@ struct FirmwareParamTruth
 
 // Independent ground-truth mirror of VEGA ARIES firmware tables
 // (comms/sensor_compat.c, common/board.h, sensors/sensor_filter.h, comms/frame_config.h).
-constexpr std::array<FirmwareParamTruth, 108> kFirmwareParamTruth = {{
+constexpr std::array<FirmwareParamTruth, 114> kFirmwareParamTruth = {{
     {0, "GYRO_BIAS_X_MDPS", 0, -250000, 250000, false},
     {1, "GYRO_BIAS_Y_MDPS", 0, -250000, 250000, false},
     {2, "GYRO_BIAS_Z_MDPS", 0, -250000, 250000, false},
@@ -171,17 +171,23 @@ constexpr std::array<FirmwareParamTruth, 108> kFirmwareParamTruth = {{
     {100, "MAV_SYS_ID", 1, 1, 1, true},
     {101, "MAV_COMP_ID", 1, 1, 1, true},
     {102, "MAV_MAX_PAYLOAD", 64, 64, 64, true},
-    {103, "PWM_OPERATIONAL", 0, 0, 0, true},
+    {103, "PWM_OPERATIONAL", 1, 0, 1, true},
     {104, "RC_PROTO_CAP", 0, 0, 2, true},
-    {105, "MOTOR_ENABLE", 0, 0, 0, true},
+    {105, "MOTOR_ENABLE", 0, 0, 1, false},
     {106, "MOTOR_PWM_HZ", 50, 50, 400, false},
     {107, "MOTOR_MAP", 12816, 0, 30583, false},
+    {108, "RC_MAP_ROLL", 1, 0, 16, false},
+    {109, "RC_MAP_PITCH", 2, 0, 16, false},
+    {110, "RC_MAP_THROTTLE", 3, 0, 16, false},
+    {111, "RC_MAP_YAW", 4, 0, 16, false},
+    {112, "RC_MAP_ARM", 0, 0, 16, false},
+    {113, "RC_MAP_MODE", 0, 0, 16, false},
 }};
 
 bool isReadOnlyInVegaUi(const FirmwareParamTruth& truth)
 {
     const QString name = QString::fromLatin1(truth.name);
-    return truth.readOnly || name.startsWith(QStringLiteral("PID_")) || name.startsWith(QStringLiteral("MIX_"));
+    return truth.readOnly || name.startsWith(QStringLiteral("PID_"));
 }
 
 float makeRawFloatBitsFromInt32(qint32 intBits)
@@ -264,7 +270,7 @@ void VEGAPluginTest::_testVegaAriesIdentificationAndCapabilities()
     QVERIFY(autoPilot != nullptr);
     QCOMPARE(autoPilot->vehicleComponents().size(), 8);
 
-    // Verify all 108 VEGA INT32 parameters and metadata enum decoding
+    // Verify all 114 VEGA INT32 parameters and metadata enum decoding
     ParameterManager* const paramMgr = _vehicle->parameterManager();
     QVERIFY(paramMgr->parametersReady());
     Fact* const frameClassFact =
@@ -290,7 +296,7 @@ void VEGAPluginTest::_testVegaAriesIdentificationAndCapabilities()
     QCOMPARE(caps->firmwareVersionString(), QStringLiteral("0.2.0"));
 
     QCOMPARE(caps->parametersState(), VEGACapabilityModel::CapabilityState::Available);
-    QCOMPARE(caps->parameterCount(), 108);
+    QCOMPARE(caps->parameterCount(), 114);
     QCOMPARE(caps->parametersVolatile(), true);
 
     QCOMPARE(caps->frameParamState(), VEGACapabilityModel::CapabilityState::Available);
@@ -378,8 +384,8 @@ void VEGAPluginTest::_testParameterMetadataAndMockLinkConsistency()
     QVERIFY(autoPilot);
     VEGAParameterController* const ctrl = autoPilot->parameterController();
     QVERIFY(ctrl);
-    QCOMPARE(ctrl->expectedCount(), 108);
-    QCOMPARE(ctrl->loadedCount(), 108);
+    QCOMPARE(ctrl->expectedCount(), 114);
+    QCOMPARE(ctrl->loadedCount(), 114);
     QCOMPARE(ctrl->missingCount(), 0);
     QCOMPARE(ctrl->readState(), VEGAParameterController::ReadState::Loaded);
 
@@ -460,7 +466,7 @@ void VEGAPluginTest::_testWireEncodingAndDecoding()
         // Build incoming PARAM_VALUE as real firmware transmits it (IEEE754 float in payload, MAV_PARAM_TYPE_INT32)
         mavlink_message_t incomingMsg{};
         (void) mavlink_msg_param_value_pack_chan(1, MAV_COMP_ID_AUTOPILOT1, 0, &incomingMsg, "SYS_CLK_HZ",
-                                                 vec.expectedWireFloat, MAV_PARAM_TYPE_INT32, 108, 29);
+                                                 vec.expectedWireFloat, MAV_PARAM_TYPE_INT32, 114, 29);
         QVERIFY(VEGAFirmwarePlugin::convertIncomingParamValueMessage(&incomingMsg, MAV_COMP_ID_AUTOPILOT1));
 
         mavlink_param_value_t adaptedIn{};
@@ -499,7 +505,7 @@ void VEGAPluginTest::_testWireEncodingAndDecoding()
     // Incoming invalid float-encoded PARAM_VALUE returns false and ignores REAL32 messages
     mavlink_message_t badIncoming{};
     (void) mavlink_msg_param_value_pack_chan(1, MAV_COMP_ID_AUTOPILOT1, 0, &badIncoming, "BARO_POLL_MS", 1.5f,
-                                             MAV_PARAM_TYPE_INT32, 108, 44);
+                                             MAV_PARAM_TYPE_INT32, 114, 44);
     ignoreLogMessage("FirmwarePlugin.VEGAFirmwarePlugin", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Rejected non-exact VEGA float-encoded Int32")));
     QVERIFY(!VEGAFirmwarePlugin::convertIncomingParamValueMessage(&badIncoming, MAV_COMP_ID_AUTOPILOT1));
@@ -526,7 +532,7 @@ void VEGAPluginTest::_testParameterReadLifecycleAndFaults()
     QCOMPARE(ctrl->readState(), VEGAParameterController::ReadState::Loading);
 
     QTRY_COMPARE_WITH_TIMEOUT(ctrl->readState(), VEGAParameterController::ReadState::Loaded, TestTimeout::mediumMs());
-    QCOMPARE(ctrl->loadedCount(), 108);
+    QCOMPARE(ctrl->loadedCount(), 114);
     QCOMPARE(ctrl->missingCount(), 0);
     QCOMPARE(ctrl->entryForName(QStringLiteral("SYS_CLK_HZ"))->confirmedValue(), 100000000);
     QCOMPARE(ctrl->entryForName(QStringLiteral("FRAME_TYPE"))->confirmedValue(), 1);

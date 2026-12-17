@@ -195,6 +195,43 @@ VEGAPageShell {
 
     VEGACard {
         Layout.fillWidth: true
+        title: qsTr("Channel assignment")
+        subtitle: qsTr("Receiver channel for each function. 0 = not assigned. Monitoring only; sticks do not drive the motors.")
+
+        Repeater {
+            model: ["RC_MAP_ROLL", "RC_MAP_PITCH", "RC_MAP_THROTTLE", "RC_MAP_YAW", "RC_MAP_ARM", "RC_MAP_MODE"]
+
+            ColumnLayout {
+                id: mapRow
+                required property string modelData
+                readonly property var entry: root._controller ? root._controller.entryForName(mapRow.modelData) : null
+                readonly property int channel: mapRow.entry && mapRow.entry.presentOnVehicle
+                                               ? mapRow.entry.confirmedValue : 0
+                Layout.fillWidth: true
+                spacing: VEGATheme.rowSpacing
+
+                VEGAParamRowEditor {
+                    Layout.fillWidth: true
+                    objectName: "vegaRadio_" + mapRow.modelData
+                    parameterController: root._controller
+                    activeVehicle: root.activeVehicle
+                    paramName: mapRow.modelData
+                }
+
+                QGCLabel {
+                    visible: mapRow.channel > 0
+                    text: root._active && mapRow.channel <= root.telemetry.rcChannels.length
+                              ? qsTr("CH%1 now: %2 us").arg(mapRow.channel).arg(root.telemetry.rcChannels[mapRow.channel - 1])
+                              : qsTr("CH%1 now: no signal").arg(mapRow.channel)
+                    color: VEGATheme.muted
+                    font.pointSize: ScreenTools.smallFontPointSize
+                }
+            }
+        }
+    }
+
+    VEGACard {
+        Layout.fillWidth: true
         title: qsTr("Radio telemetry")
         subtitle: root._hasCaps
                       ? root.capabilities.rcTelemetryPortDetail
@@ -288,10 +325,6 @@ VEGAPageShell {
                 enabled: false
             }
 
-            QGCButton {
-                text: qsTr("Set Channel Mapping")
-                enabled: false
-            }
         }
 
         QGCLabel {
